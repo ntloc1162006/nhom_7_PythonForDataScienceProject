@@ -1,0 +1,16 @@
+# Cấu hình chung của dự án
+thu_muc_du_lieu_tho: data/raw
+thu_muc_du_lieu_xu_ly: data/processed
+
+nguon_du_lieu:
+  csv:
+    duong_dan: data/raw/du_lieu.csv
+    dau_phan_cach: ","
+    ma_hoa: utf-8
+  json:
+    duong_dan: data/raw/du_lieu.json
+  api:
+    url: https://api.example.com/du-lieu
+    kich_thuoc_trang: 100
+    so_trang_toi_da: 50
+    thoi_gian_cho: 30
