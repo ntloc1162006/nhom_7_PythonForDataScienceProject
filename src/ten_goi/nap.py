@@ -123,3 +123,23 @@ class BoNapDuLieu:
     def __repr__(self) -> str:
         ten = ", ".join(type(n).__name__ for n in self._cac_nguon)
         return f"BoNapDuLieu([{ten}])"
+
+def nap_du_lieu(duong_dan_cau_hinh="cau_hinh.yaml") -> list:
+    """Đọc cấu hình, dựng các nguồn dữ liệu và nạp tất cả."""
+    from ten_goi.cau_hinh import CauHinh
+
+    cau_hinh = CauHinh.tu_tep_yaml(duong_dan_cau_hinh)
+    bo_nap = BoNapDuLieu()
+    bo_nap.them(NapCsv(**cau_hinh.csv))
+    bo_nap.them(NapJson(**cau_hinh.json))
+    api = cau_hinh.api
+    bo_nap.them(
+        NapApiPhanTrang(
+            url=api["url"],
+            kich_thuoc_trang=api.get("kich_thuoc_trang", 100),
+            so_trang_toi_da=api.get("so_trang_toi_da", 50),
+            thoi_gian_cho=api.get("thoi_gian_cho", 30),
+            thu_muc_dem=cau_hinh.thu_muc_du_lieu_tho,
+        )
+    )
+    return bo_nap.nap_tat_ca()
