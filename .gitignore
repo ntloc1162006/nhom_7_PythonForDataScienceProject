@@ -1,0 +1,20 @@
+# Môi trường ảo
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# IDE
+.vscode/
+.idea/
+
+# Dữ liệu thô (không đẩy lên GitHub), nhưng giữ lại file hướng dẫn
+data/raw/*
+!data/raw/CACH_LAY_DU_LIEU.md
+!data/raw/.gitkeep
+
+# Notebook checkpoint
+.ipynb_checkpoints/
