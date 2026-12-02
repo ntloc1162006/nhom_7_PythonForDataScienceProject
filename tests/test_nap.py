@@ -1,4 +1,4 @@
-"""Kiểm thử các lớp nạp dữ liệu."""
+"""Kiem thu khau nap du lieu."""
 
 import sys
 from pathlib import Path
@@ -18,45 +18,55 @@ from ten_goi.nap import (  # noqa: E402
     NapApiPhanTrang,
     NapCsv,
     NapJson,
+    nap_du_lieu,
 )
 
 
-def test_nguon_du_lieu_la_lop_truu_tuong():
-    with pytest.raises(TypeError):
-        NguonDuLieu()
-
-
-def test_nap_csv_thanh_cong(tmp_path):
+def test_nap_du_lieu_csv_thuong(tmp_path):
     tep = tmp_path / "a.csv"
     tep.write_text("a,b\n1,2\n3,4\n", encoding="utf-8")
-    bang = NapCsv(tep).doc()
+    bang = nap_du_lieu(tep)
     assert list(bang.columns) == ["a", "b"]
     assert len(bang) == 2
 
 
-def test_nap_csv_khong_co_tep(tmp_path):
-    with pytest.raises(NguonLoiError):
-        NapCsv(tmp_path / "khong_ton_tai.csv").doc()
+def test_nap_du_lieu_json_thuong(tmp_path):
+    tep = tmp_path / "a.json"
+    tep.write_text('[{"a": 1, "b": 2}, {"a": 3, "b": 4}]', encoding="utf-8")
+    assert len(nap_du_lieu(str(tep))) == 2
 
 
-def test_nap_csv_rong(tmp_path):
+def test_nap_du_lieu_bang_rong(tmp_path):
     tep = tmp_path / "rong.csv"
     tep.write_text("", encoding="utf-8")
     with pytest.raises(BangRongError):
-        NapCsv(tep).doc()
+        nap_du_lieu(tep)
 
 
-def test_nap_csv_chi_co_tieu_de(tmp_path):
+def test_nap_du_lieu_chi_co_tieu_de(tmp_path):
     tep = tmp_path / "tieu_de.csv"
     tep.write_text("a,b\n", encoding="utf-8")
     with pytest.raises(BangRongError):
-        NapCsv(tep).doc()
+        nap_du_lieu(tep)
 
 
-def test_nap_json_thanh_cong(tmp_path):
-    tep = tmp_path / "a.json"
-    tep.write_text('[{"a": 1, "b": 2}, {"a": 3, "b": 4}]', encoding="utf-8")
-    assert len(NapJson(tep).doc()) == 2
+def test_nap_du_lieu_khong_co_tep(tmp_path):
+    with pytest.raises(NguonLoiError):
+        nap_du_lieu(tmp_path / "khong_ton_tai.csv")
+
+
+def test_nap_du_lieu_dinh_dang_la(tmp_path):
+    tep = tmp_path / "a.xyz"
+    tep.write_text("x", encoding="utf-8")
+    with pytest.raises(NguonLoiError):
+        nap_du_lieu(tep)
+
+
+def test_nap_csv_doc_dau_phan_cach_khac(tmp_path):
+    tep = tmp_path / "a.csv"
+    tep.write_text("a;b\n1;2\n", encoding="utf-8")
+    bang = NapCsv(tep, dau_phan_cach=";").doc()
+    assert list(bang.columns) == ["a", "b"]
 
 
 def test_nap_json_khong_co_tep(tmp_path):
@@ -64,12 +74,17 @@ def test_nap_json_khong_co_tep(tmp_path):
         NapJson(tmp_path / "khong_ton_tai.json").doc()
 
 
+def test_nguon_du_lieu_khong_khoi_tao_duoc():
+    with pytest.raises(TypeError):
+        NguonDuLieu()
+
+
 def test_ngoai_le_con_ke_thua_loi_du_an():
     assert issubclass(BangRongError, LoiDuAn)
     assert issubclass(NguonLoiError, LoiDuAn)
 
 
-def test_nap_api_phan_trang_va_bo_dem(tmp_path, monkeypatch):
+def test_nap_api_phan_trang_dung_bo_dem(tmp_path, monkeypatch):
     so_lan_goi = []
 
     def gia_lap_get(url, params=None, timeout=None):
@@ -87,21 +102,20 @@ def test_nap_api_phan_trang_va_bo_dem(tmp_path, monkeypatch):
     monkeypatch.setattr("ten_goi.nap.requests.get", gia_lap_get)
     nguon = NapApiPhanTrang("http://gia.lap/api", thu_muc_dem=tmp_path)
 
-    bang = nguon.doc()
-    assert len(bang) == 2
+    assert len(nguon.doc()) == 2
     assert nguon.tep_dem.is_file()
 
     so_lan_truoc = len(so_lan_goi)
-    nguon.doc()  # lần hai phải đọc từ bộ đệm, không gọi API nữa
+    nguon.doc()
     assert len(so_lan_goi) == so_lan_truoc
 
 
-def test_bo_nap_du_lieu_len_va_repr(tmp_path):
+def test_bo_nap_du_lieu_len_va_repr():
     bo = BoNapDuLieu([NapCsv("x.csv"), NapJson("y.json")])
     assert len(bo) == 2
     assert repr(bo) == "BoNapDuLieu([NapCsv, NapJson])"
 
 
 def test_bo_nap_du_lieu_tu_choi_nguon_sai():
-    with pytest.raises(TypeError):
+    with pytest.raises(NguonLoiError):
         BoNapDuLieu().them("khong phai nguon")
