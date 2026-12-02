@@ -1,20 +1,20 @@
-# Môi trường ảo
+# Moi truong ao va bo nho dem Python
 .venv/
 venv/
-
-# Python
 __pycache__/
 *.pyc
 .pytest_cache/
 
-# IDE
-.vscode/
-.idea/
-
-# Dữ liệu thô (không đẩy lên GitHub), nhưng giữ lại file hướng dẫn
+# Du lieu: loai ca thu muc data, chi giu lai file huong dan lay du lieu
+data/*
+!data/raw/
 data/raw/*
 !data/raw/CACH_LAY_DU_LIEU.md
-!data/raw/.gitkeep
 
-# Notebook checkpoint
+# Ket qua sinh ra tu ma
+ket_qua/
+
+# Trinh soan thao va notebook
+.vscode/
+.idea/
 .ipynb_checkpoints/
