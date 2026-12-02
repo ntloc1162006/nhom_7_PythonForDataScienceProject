@@ -1,6 +1,14 @@
-# Cấu hình chung của dự án
+# Cau hinh chung cua du an
+seed: 20262
+
 thu_muc_du_lieu_tho: data/raw
+thu_muc_du_lieu_ngoai: data/external
+thu_muc_du_lieu_trung_gian: data/interim
 thu_muc_du_lieu_xu_ly: data/processed
+thu_muc_ket_qua: ket_qua
+
+# Cac cot bat buoc (dien theo bo du lieu that cua nhom)
+cot_bat_buoc: []
 
 nguon_du_lieu:
   csv:
