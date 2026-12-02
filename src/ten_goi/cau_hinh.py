@@ -4,15 +4,17 @@ from pathlib import Path
 
 import yaml
 
+from ten_goi.lop_co_so import LoiDuAn
 
-class LoiCauHinh(Exception):
+
+class LoiCauHinh(LoiDuAn):
     """Lỗi khi đọc hoặc kiểm tra tệp cấu hình."""
 
 
 class CauHinh:
     """Bao bọc dữ liệu cấu hình đọc từ tệp YAML."""
 
-    def __init__(self, du_lieu: dict):
+    def __init__(self, du_lieu: dict) -> None:
         if not isinstance(du_lieu, dict):
             raise LoiCauHinh("Cấu hình phải là một từ điển (dict).")
         self._du_lieu = du_lieu

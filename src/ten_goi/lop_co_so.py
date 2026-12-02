@@ -1,4 +1,4 @@
-"""Các lớp cơ sở: hệ thống ngoại lệ của dự án và giao diện nguồn dữ liệu."""
+"""Cac lop co so: he thong ngoai le cua du an va giao dien nguon du lieu."""
 
 from abc import ABC, abstractmethod
 
@@ -12,7 +12,12 @@ class LoiDuAn(Exception):
 class ThieuCotError(LoiDuAn):
     """Dữ liệu thiếu một hoặc nhiều cột bắt buộc."""
 
-    def __init__(self, cot_thieu):
+    def __init__(self, cot_thieu: list[str]) -> None:
+        """Tạo ngoại lệ kèm danh sách cột bị thiếu.
+
+        Tham so:
+            cot_thieu: danh sách tên các cột bắt buộc không có trong bảng.
+        """
         self.cot_thieu = list(cot_thieu)
         super().__init__(f"Thiếu cột bắt buộc: {self.cot_thieu}")
 
@@ -22,7 +27,7 @@ class BangRongError(LoiDuAn):
 
 
 class NguonLoiError(LoiDuAn):
-    """Nguồn dữ liệu không đọc được (không có tệp, API lỗi, ...)."""
+    """Nguồn dữ liệu không đọc được (không có tệp, API lỗi, sai định dạng)."""
 
 
 class NguonDuLieu(ABC):
@@ -30,5 +35,12 @@ class NguonDuLieu(ABC):
 
     @abstractmethod
     def doc(self) -> pd.DataFrame:
-        """Đọc dữ liệu và trả về DataFrame."""
-        raise NotImplementedError
+        """Đọc dữ liệu từ nguồn.
+
+        Tra ve:
+            Bảng dữ liệu đọc được từ nguồn.
+
+        Ngoai le:
+            NguonLoiError: khi nguồn không đọc được.
+            BangRongError: khi nguồn không có dòng dữ liệu nào.
+        """
