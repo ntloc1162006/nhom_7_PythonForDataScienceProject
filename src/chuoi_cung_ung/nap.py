@@ -97,19 +97,19 @@ class NapApiPhanTrang(NguonDuLieu):
     def __init__(
         self,
         url: str,
+        thu_muc_dem: str | Path,
         kich_thuoc_trang: int = 100,
         so_trang_toi_da: int = 50,
         thoi_gian_cho: int = 30,
-        thu_muc_dem: str | Path = "data/raw",
     ) -> None:
         """Tạo nguồn API phân trang.
 
         Tham so:
             url: địa chỉ API.
+            thu_muc_dem: thư mục lưu bộ đệm (lấy từ cau_hinh.yaml).
             kich_thuoc_trang: số bản ghi mỗi trang.
             so_trang_toi_da: số trang tối đa được gọi.
             thoi_gian_cho: số giây chờ mỗi lần gọi.
-            thu_muc_dem: thư mục lưu bộ đệm.
         """
         self.url = url
         self.kich_thuoc_trang = kich_thuoc_trang
@@ -205,9 +205,11 @@ class BoNapDuLieu:
         return [nguon.doc() for nguon in self._cac_nguon]
 
     def __len__(self) -> int:
+        """Số nguồn dữ liệu đang chứa."""
         return len(self._cac_nguon)
 
     def __repr__(self) -> str:
+        """Chuỗi mô tả, liệt kê tên lớp của các nguồn."""
         ten = ", ".join(type(nguon).__name__ for nguon in self._cac_nguon)
         return f"BoNapDuLieu([{ten}])"
 
