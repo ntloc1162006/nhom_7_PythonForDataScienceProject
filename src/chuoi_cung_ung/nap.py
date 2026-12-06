@@ -14,38 +14,53 @@ nhat_ky = logging.getLogger(__name__)
 
 
 class NapCsv(NguonDuLieu):
-    """Nạp dữ liệu từ một tệp CSV."""
+    """Nạp dữ liệu từ một tệp CSV, tự đọc lại bằng bảng mã dự phòng khi cần."""
 
     def __init__(
-        self, duong_dan: str | Path, dau_phan_cach: str = ",", ma_hoa: str = "utf-8"
+        self,
+        duong_dan: str | Path,
+        dau_phan_cach: str = ",",
+        ma_hoa: str = "utf-8",
+        ma_hoa_du_phong: str = "cp1252",
     ) -> None:
         """Tạo nguồn CSV.
 
         Tham so:
             duong_dan: đường dẫn tệp CSV.
             dau_phan_cach: ký tự phân cách cột.
-            ma_hoa: bảng mã của tệp.
+            ma_hoa: bảng mã thử đầu tiên.
+            ma_hoa_du_phong: bảng mã đọc lại khi bảng mã đầu bị lỗi giải mã.
         """
         self.duong_dan = Path(duong_dan)
         self.dau_phan_cach = dau_phan_cach
         self.ma_hoa = ma_hoa
+        self.ma_hoa_du_phong = ma_hoa_du_phong
+
+    def _doc_bang(self, ma_hoa: str) -> pd.DataFrame:
+        """Đọc tệp CSV bằng một bảng mã cụ thể."""
+        return pd.read_csv(self.duong_dan, sep=self.dau_phan_cach, encoding=ma_hoa)
 
     def doc(self) -> pd.DataFrame:
-        """Đọc tệp CSV.
+        """Đọc tệp CSV, thử bảng mã chính rồi bảng mã dự phòng.
 
         Tra ve:
             Bảng dữ liệu của tệp.
 
         Ngoai le:
-            NguonLoiError: khi không có tệp hoặc tệp sai định dạng.
+            NguonLoiError: khi không có tệp, sai định dạng hoặc cả hai bảng mã đều lỗi.
             BangRongError: khi tệp không có dòng dữ liệu.
         """
         if not self.duong_dan.is_file():
             raise NguonLoiError(f"Không tìm thấy tệp CSV: {self.duong_dan}")
         try:
-            bang = pd.read_csv(
-                self.duong_dan, sep=self.dau_phan_cach, encoding=self.ma_hoa
-            )
+            try:
+                bang = self._doc_bang(self.ma_hoa)
+            except UnicodeDecodeError:
+                nhat_ky.warning(
+                    "Tep %s khong doc duoc bang %s, doc lai bang %s",
+                    self.duong_dan, self.ma_hoa, self.ma_hoa_du_phong,
+                )
+                bang = self._doc_bang(self.ma_hoa_du_phong)
         except pd.errors.EmptyDataError as loi:
             raise BangRongError(f"Tệp CSV rỗng: {self.duong_dan}") from loi
         except (pd.errors.ParserError, UnicodeDecodeError) as loi:

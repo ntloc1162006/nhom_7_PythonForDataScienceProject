@@ -7,6 +7,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
+from chuoi_cung_ung.cau_hinh import CauHinh, LoiCauHinh  # noqa: E402
+
 from chuoi_cung_ung.lop_co_so import (  # noqa: E402
     BangRongError,
     LoiDuAn,
@@ -119,3 +121,27 @@ def test_bo_nap_du_lieu_len_va_repr():
 def test_bo_nap_du_lieu_tu_choi_nguon_sai():
     with pytest.raises(NguonLoiError):
         BoNapDuLieu().them("khong phai nguon")
+
+def test_nap_csv_doc_dung_ma_hoa_du_phong(tmp_path):
+    tep = tmp_path / "cp1252.csv"
+    tep.write_bytes("ten,gia\ncafé,5\n".encode("cp1252"))
+    bang = NapCsv(tep).doc()
+    assert bang["ten"][0] == "café"
+
+
+def test_nap_csv_doc_loi_ma_hoa(tmp_path):
+    tep = tmp_path / "hong.csv"
+    tep.write_bytes(b"a,b\n\x81,1\n")
+    with pytest.raises(NguonLoiError):
+        NapCsv(tep).doc()
+
+
+def test_cau_hinh_lay_khoa_long():
+    cau_hinh = CauHinh({"seed": 7, "nguon_du_lieu": {"csv": {"duong_dan": "a.csv"}}})
+    assert cau_hinh.lay("seed") == 7
+    assert cau_hinh.lay("nguon_du_lieu.csv.duong_dan") == "a.csv"
+
+
+def test_cau_hinh_lay_thieu_khoa():
+    with pytest.raises(LoiCauHinh):
+        CauHinh({"seed": 7}).lay("khong_co")
