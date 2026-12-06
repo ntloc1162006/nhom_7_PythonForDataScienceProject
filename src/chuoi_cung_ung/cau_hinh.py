@@ -6,6 +6,7 @@ import yaml
 
 from chuoi_cung_ung.lop_co_so import LoiDuAn
 
+from typing import Any
 
 class LoiCauHinh(LoiDuAn):
     """Lỗi khi đọc hoặc kiểm tra tệp cấu hình."""
@@ -51,6 +52,28 @@ class CauHinh:
         if du_lieu is None:
             raise LoiCauHinh(f"Tệp cấu hình rỗng: {duong_dan}")
         return cls(du_lieu)
+    
+    def lay(self, khoa: str) -> Any:
+        """Lấy một giá trị trong cấu hình theo khoá.
+
+        Khoá lồng nhau viết cách nhau bằng dấu chấm, ví dụ "seed" hoặc
+        "nguon_du_lieu.csv.duong_dan".
+
+        Tham so:
+            khoa: tên khoá cần lấy.
+
+        Tra ve:
+            Giá trị tương ứng trong cau_hinh.yaml.
+
+        Ngoai le:
+            LoiCauHinh: khi khoá không có trong cấu hình.
+        """
+        gia_tri = self._du_lieu
+        for phan in khoa.split("."):
+            if not isinstance(gia_tri, dict) or phan not in gia_tri:
+                raise LoiCauHinh(f"Thiếu khoá {khoa} trong cấu hình.")
+            gia_tri = gia_tri[phan]
+        return gia_tri
 
     def _lay_muc(self, ten: str) -> dict:
         """Lấy một mục trong nguon_du_lieu, báo lỗi nếu thiếu."""
