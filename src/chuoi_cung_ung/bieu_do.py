@@ -221,3 +221,674 @@ class BieuDoCoSo(ABC):
         Tra ve:
             Duong dan Path toi tep PNG da tao.
         """
+
+
+class BieuDoSoSanhNhom(BieuDoCoSo):
+    """Bieu do cot so sanh mot chi so tong hop giua cac nhom.
+
+    Tham so:
+        cot_nhom: ten cot dung de phan nhom.
+        cot_gia_tri: ten cot chua gia tri so can tong hop.
+        tieu_de: tieu de bieu do.
+        nhan_truc_x: nhan truc hoanh kem don vi.
+        nhan_truc_y: nhan truc tung kem don vi.
+        ten_tep: ten tep PNG dau ra.
+        phep_tong_hop: phep tong hop ('sum', 'mean', 'median', 'count').
+        top_n: so nhom dung dau can giu lai, hoac None de lay tat ca.
+        he_so_chia: he so quy doi don vi (duong), mac dinh 1.0.
+        ngang: True de ve bieu do cot ngang, False de ve cot dung.
+        nhan_chu_giai: nhan hien thi trong chu giai.
+        dpi: do phan giai anh xuat ra, toi thieu 150.
+        kich_thuoc: cap chieu rong va chieu cao tinh bang inch.
+
+    Ngoai le:
+        LoiCauHinhBieuDoError: khi phep tong hop khong hop le hoac he so chia <= 0.
+    """
+
+    PHEP_TONG_HOP_HOP_LE: tuple[str, ...] = ("sum", "mean", "median", "count")
+
+    def __init__(
+        self,
+        cot_nhom: str,
+        cot_gia_tri: str,
+        tieu_de: str,
+        nhan_truc_x: str,
+        nhan_truc_y: str,
+        ten_tep: str,
+        phep_tong_hop: str = "sum",
+        top_n: int | None = None,
+        he_so_chia: float = 1.0,
+        ngang: bool = False,
+        nhan_chu_giai: str = "Gia tri",
+        dpi: int = 150,
+        kich_thuoc: tuple[float, float] = (10.0, 6.0),
+    ) -> None:
+        if phep_tong_hop not in self.PHEP_TONG_HOP_HOP_LE:
+            raise LoiCauHinhBieuDoError(
+                f"Phep tong hop '{phep_tong_hop}' khong nam trong "
+                f"{self.PHEP_TONG_HOP_HOP_LE}."
+            )
+        if he_so_chia <= 0:
+            raise LoiCauHinhBieuDoError("He so chia don vi phai lon hon 0.")
+        if top_n is not None and top_n <= 0:
+            raise LoiCauHinhBieuDoError("top_n phai la so nguyen duong.")
+
+        super().__init__(
+            tieu_de=tieu_de,
+            nhan_truc_x=nhan_truc_x,
+            nhan_truc_y=nhan_truc_y,
+            ten_tep=ten_tep,
+            cot_bat_buoc=[cot_nhom, cot_gia_tri],
+            dpi=dpi,
+            kich_thuoc=kich_thuoc,
+        )
+        self._cot_nhom = cot_nhom
+        self._cot_gia_tri = cot_gia_tri
+        self._phep_tong_hop = phep_tong_hop
+        self._top_n = top_n
+        self._he_so_chia = float(he_so_chia)
+        self._ngang = ngang
+        self._nhan_chu_giai = nhan_chu_giai.strip() or "Gia tri"
+
+    def ve(self, df: pd.DataFrame, thu_muc_ra: str | Path) -> Path:
+        """Tong hop so lieu theo nhom, ve bieu do cot va luu tep PNG.
+
+        Tham so:
+            df: bang du lieu da lam sach.
+            thu_muc_ra: thu muc dich de luu tep PNG.
+
+        Tra ve:
+            Duong dan Path toi tep PNG da tao.
+
+        Ngoai le:
+            BangRongError: khi bang du lieu rong.
+            ThieuCotError: khi thieu cot nhom hoac cot gia tri.
+            CotToanThieuError: khi cot bat buoc chi chua toan gia tri thieu.
+        """
+        self.kiem_tra_du_lieu(df, self._cot_bat_buoc)
+
+        du_lieu_so = pd.to_numeric(df[self._cot_gia_tri], errors="coerce")
+        if du_lieu_so.isna().all():
+            raise CotToanThieuError(
+                f"Cot gia tri '{self._cot_gia_tri}' khong co gia tri so hop le."
+            )
+
+        bang_tam = pd.DataFrame({
+            self._cot_nhom: df[self._cot_nhom],
+            self._cot_gia_tri: du_lieu_so,
+        }).dropna(subset=[self._cot_nhom, self._cot_gia_tri])
+
+        if bang_tam.empty:
+            raise CotToanThieuError(
+                f"Khong con dong hop le cho cap cot "
+                f"({self._cot_nhom}, {self._cot_gia_tri})."
+            )
+
+        nhom = (
+            bang_tam.groupby(self._cot_nhom, as_index=True)[self._cot_gia_tri]
+            .agg(self._phep_tong_hop)
+            .div(self._he_so_chia)
+            .sort_values(ascending=False)
+        )
+        if self._top_n is not None:
+            nhom = nhom.head(self._top_n)
+
+        fig, ax = self._tao_khung_hinh()
+        nhan = [str(x) for x in nhom.index]
+        gia_tri = nhom.to_numpy(dtype=float)
+
+        if self._ngang:
+            nhan_dao = nhan[::-1]
+            gia_tri_dao = gia_tri[::-1]
+            cac_cot = ax.barh(
+                nhan_dao, gia_tri_dao, color="#2b7bba", label=self._nhan_chu_giai
+            )
+            if float(gia_tri_dao.min()) >= 0:
+                ax.set_xlim(left=0)
+            ax.grid(axis="x", linestyle="--", alpha=0.4)
+            ax.set_title(self._tieu_de, fontsize=12, fontweight="bold", pad=12)
+            ax.set_xlabel(self._nhan_truc_x, fontsize=10)
+            ax.set_ylabel(self._nhan_truc_y, fontsize=10)
+            for thanh in cac_cot:
+                rong = thanh.get_width()
+                ax.text(
+                    rong,
+                    thanh.get_y() + thanh.get_height() / 2,
+                    f" {rong:,.2f}",
+                    va="center",
+                    ha="left",
+                    fontsize=8,
+                )
+        else:
+            cac_cot = ax.bar(
+                nhan, gia_tri, color="#2b7bba", label=self._nhan_chu_giai
+            )
+            if float(gia_tri.min()) >= 0:
+                ax.set_ylim(bottom=0)
+            self._dinh_dang_truc(ax)
+            ax.tick_params(axis="x", rotation=15)
+            for thanh in cac_cot:
+                cao = thanh.get_height()
+                ax.text(
+                    thanh.get_x() + thanh.get_width() / 2,
+                    cao,
+                    f"{cao:,.2f}",
+                    va="bottom",
+                    ha="center",
+                    fontsize=8,
+                )
+
+        ax.legend(loc="best")
+        return self._luu_hinh(fig, thu_muc_ra)
+
+
+class BieuDoPhanBo(BieuDoCoSo):
+    """Bieu do phan bo gia tri theo tan suat hoac bieu do hop theo nhom.
+
+    Tham so:
+        cot_gia_tri: ten cot so can khao sat phan bo.
+        tieu_de: tieu de bieu do.
+        nhan_truc_x: nhan truc hoanh kem don vi.
+        nhan_truc_y: nhan truc tung kem don vi.
+        ten_tep: ten tep PNG dau ra.
+        cot_nhom: ten cot nhom de ve boxplot so sanh, hoac None de ve histogram.
+        so_khoang: so khoang chia cho histogram khi `cot_nhom` la None.
+        moc_tham_chieu: gia tri duong tham chieu (vi du 0 ngay), hoac None.
+        nhan_moc: nhan chu giai cho duong tham chieu.
+        dpi: do phan giai anh xuat ra, toi thieu 150.
+        kich_thuoc: cap chieu rong va chieu cao tinh bang inch.
+
+    Ngoai le:
+        LoiCauHinhBieuDoError: khi so khoang chia <= 0.
+    """
+
+    def __init__(
+        self,
+        cot_gia_tri: str,
+        tieu_de: str,
+        nhan_truc_x: str,
+        nhan_truc_y: str,
+        ten_tep: str,
+        cot_nhom: str | None = None,
+        so_khoang: int = 20,
+        moc_tham_chieu: float | None = 0.0,
+        nhan_moc: str = "Dung han (0 ngay)",
+        dpi: int = 150,
+        kich_thuoc: tuple[float, float] = (10.0, 6.0),
+    ) -> None:
+        if so_khoang <= 0:
+            raise LoiCauHinhBieuDoError("So khoang chia histogram phai lon hon 0.")
+
+        cot_bat_buoc = [cot_gia_tri]
+        if cot_nhom is not None:
+            cot_bat_buoc.append(cot_nhom)
+
+        super().__init__(
+            tieu_de=tieu_de,
+            nhan_truc_x=nhan_truc_x,
+            nhan_truc_y=nhan_truc_y,
+            ten_tep=ten_tep,
+            cot_bat_buoc=cot_bat_buoc,
+            dpi=dpi,
+            kich_thuoc=kich_thuoc,
+        )
+        self._cot_gia_tri = cot_gia_tri
+        self._cot_nhom = cot_nhom
+        self._so_khoang = int(so_khoang)
+        self._moc_tham_chieu = moc_tham_chieu
+        self._nhan_moc = nhan_moc.strip() or "Moc tham chieu"
+
+    def ve(self, df: pd.DataFrame, thu_muc_ra: str | Path) -> Path:
+        """Ve bieu do phan bo gia tri va luu thanh tep PNG.
+
+        Tham so:
+            df: bang du lieu da lam sach.
+            thu_muc_ra: thu muc dich de luu tep PNG.
+
+        Tra ve:
+            Duong dan Path toi tep PNG da tao.
+
+        Ngoai le:
+            BangRongError: khi bang du lieu rong.
+            ThieuCotError: khi thieu cot bat buoc.
+            CotToanThieuError: khi cot gia tri hoac cot nhom toan gia tri thieu.
+        """
+        self.kiem_tra_du_lieu(df, self._cot_bat_buoc)
+
+        du_lieu_so = pd.to_numeric(df[self._cot_gia_tri], errors="coerce")
+        if du_lieu_so.isna().all():
+            raise CotToanThieuError(
+                f"Cot '{self._cot_gia_tri}' khong co gia tri so hop le."
+            )
+
+        fig, ax = self._tao_khung_hinh()
+
+        if self._cot_nhom is not None:
+            bang_tam = pd.DataFrame({
+                self._cot_nhom: df[self._cot_nhom],
+                self._cot_gia_tri: du_lieu_so,
+            }).dropna(subset=[self._cot_nhom, self._cot_gia_tri])
+
+            if bang_tam.empty:
+                raise CotToanThieuError(
+                    f"Khong co du lieu hop le cho '{self._cot_gia_tri}' theo nhom."
+                )
+
+            cac_nhom = sorted(bang_tam[self._cot_nhom].astype(str).unique())
+            chuoi_nhom = bang_tam[self._cot_nhom].astype(str)
+            du_lieu_hop = [
+                bang_tam.loc[chuoi_nhom == ten, self._cot_gia_tri].to_numpy(dtype=float)
+                for ten in cac_nhom
+            ]
+            ax.boxplot(
+                du_lieu_hop,
+                tick_labels=cac_nhom,
+                showmeans=True,
+                patch_artist=True,
+                boxprops={"facecolor": "#a6cee3", "color": "#1f78b4"},
+                medianprops={"color": "#d62728", "linewidth": 1.5},
+            )
+            ax.plot([], [], color="#d62728", linewidth=1.5, label="Trung vi")
+            ax.plot(
+                [], [], marker="^", linestyle="None", color="#2ca02c", label="Trung binh"
+            )
+            if self._moc_tham_chieu is not None:
+                ax.axhline(
+                    self._moc_tham_chieu,
+                    color="#333333",
+                    linestyle="--",
+                    linewidth=1.0,
+                    label=self._nhan_moc,
+                )
+            ax.tick_params(axis="x", rotation=15)
+        else:
+            gia_tri = du_lieu_so.dropna().to_numpy(dtype=float)
+            ax.hist(
+                gia_tri,
+                bins=self._so_khoang,
+                color="#4c92c3",
+                edgecolor="white",
+                alpha=0.85,
+                label="Tan suat",
+            )
+            ax.axvline(
+                float(gia_tri.mean()),
+                color="#d62728",
+                linestyle="--",
+                linewidth=1.5,
+                label=f"Trung binh ({gia_tri.mean():.2f})",
+            )
+            trung_vi = float(pd.Series(gia_tri).median())
+            ax.axvline(
+                trung_vi,
+                color="#2ca02c",
+                linestyle="-.",
+                linewidth=1.5,
+                label=f"Trung vi ({trung_vi:.2f})",
+            )
+            ax.set_ylim(bottom=0)
+
+        self._dinh_dang_truc(ax)
+        ax.legend(loc="best")
+        return self._luu_hinh(fig, thu_muc_ra)
+
+
+class BieuDoChuoiThoiGian(BieuDoCoSo):
+    """Bieu do duong theo doi bien dong chi so theo ky thoi gian.
+
+    Tham so:
+        cot_thoi_gian: ten cot chua moc ngay gio.
+        cot_gia_tri: ten cot chua chi so can tong hop theo ky.
+        tieu_de: tieu de bieu do.
+        nhan_truc_x: nhan truc hoanh kem don vi.
+        nhan_truc_y: nhan truc tung kem don vi.
+        ten_tep: ten tep PNG dau ra.
+        tan_suat: ma ky thoi gian ('D', 'W', 'M', 'Q', 'Y').
+        he_so_chia: he so quy doi don vi (duong), mac dinh 1.0.
+        cua_so_truot: so ky cua duong trung binh truot, mac dinh 3.
+        nhan_chu_giai: nhan cho duong du lieu chinh.
+        dpi: do phan giai anh xuat ra, toi thieu 150.
+        kich_thuoc: cap chieu rong va chieu cao tinh bang inch.
+
+    Ngoai le:
+        LoiCauHinhBieuDoError: khi tan suat khong hop le, he so chia <= 0 hoac
+            cua so truot <= 0.
+    """
+
+    TAN_SUAT_HOP_LE: tuple[str, ...] = ("D", "W", "M", "Q", "Y")
+
+    def __init__(
+        self,
+        cot_thoi_gian: str,
+        cot_gia_tri: str,
+        tieu_de: str,
+        nhan_truc_x: str,
+        nhan_truc_y: str,
+        ten_tep: str,
+        tan_suat: str = "M",
+        he_so_chia: float = 1.0,
+        cua_so_truot: int = 3,
+        nhan_chu_giai: str = "Gia tri theo ky",
+        dpi: int = 150,
+        kich_thuoc: tuple[float, float] = (11.0, 6.0),
+    ) -> None:
+        if tan_suat not in self.TAN_SUAT_HOP_LE:
+            raise LoiCauHinhBieuDoError(
+                f"Tan suat '{tan_suat}' khong nam trong {self.TAN_SUAT_HOP_LE}."
+            )
+        if he_so_chia <= 0:
+            raise LoiCauHinhBieuDoError("He so chia don vi phai lon hon 0.")
+        if cua_so_truot <= 0:
+            raise LoiCauHinhBieuDoError("Cua so truot phai lon hon 0.")
+
+        super().__init__(
+            tieu_de=tieu_de,
+            nhan_truc_x=nhan_truc_x,
+            nhan_truc_y=nhan_truc_y,
+            ten_tep=ten_tep,
+            cot_bat_buoc=[cot_thoi_gian, cot_gia_tri],
+            dpi=dpi,
+            kich_thuoc=kich_thuoc,
+        )
+        self._cot_thoi_gian = cot_thoi_gian
+        self._cot_gia_tri = cot_gia_tri
+        self._tan_suat = tan_suat
+        self._he_so_chia = float(he_so_chia)
+        self._cua_so_truot = int(cua_so_truot)
+        self._nhan_chu_giai = nhan_chu_giai.strip() or "Gia tri theo ky"
+
+    def ve(self, df: pd.DataFrame, thu_muc_ra: str | Path) -> Path:
+        """Tong hop chi so theo ky thoi gian, ve bieu do duong va luu PNG.
+
+        Tham so:
+            df: bang du lieu da lam sach.
+            thu_muc_ra: thu muc dich de luu tep PNG.
+
+        Tra ve:
+            Duong dan Path toi tep PNG da tao.
+
+        Ngoai le:
+            BangRongError: khi bang du lieu rong.
+            ThieuCotError: khi thieu cot thoi gian hoac cot gia tri.
+            CotToanThieuError: khi khong co moc thoi gian hoac gia tri so hop le.
+        """
+        self.kiem_tra_du_lieu(df, self._cot_bat_buoc)
+
+        moc_thoi_gian = pd.to_datetime(df[self._cot_thoi_gian], errors="coerce")
+        if moc_thoi_gian.isna().all():
+            raise CotToanThieuError(
+                f"Cot thoi gian '{self._cot_thoi_gian}' khong co gia tri ngay hop le."
+            )
+
+        du_lieu_so = pd.to_numeric(df[self._cot_gia_tri], errors="coerce")
+        if du_lieu_so.isna().all():
+            raise CotToanThieuError(
+                f"Cot gia tri '{self._cot_gia_tri}' khong co gia tri so hop le."
+            )
+
+        bang_tam = pd.DataFrame({
+            "ky": moc_thoi_gian,
+            "gia_tri": du_lieu_so,
+        }).dropna()
+
+        if bang_tam.empty:
+            raise CotToanThieuError(
+                "Khong con dong hop le sau khi loc ngay gio va gia tri."
+            )
+
+        bang_tam["moc_ky"] = (
+            bang_tam["ky"].dt.to_period(self._tan_suat).dt.to_timestamp()
+        )
+        chuoi = (
+            bang_tam.groupby("moc_ky", as_index=True)["gia_tri"]
+            .sum()
+            .div(self._he_so_chia)
+            .sort_index()
+        )
+
+        fig, ax = self._tao_khung_hinh()
+        ax.plot(
+            chuoi.index,
+            chuoi.to_numpy(dtype=float),
+            marker="o",
+            linewidth=2.0,
+            color="#1f77b4",
+            label=self._nhan_chu_giai,
+        )
+
+        if len(chuoi) >= self._cua_so_truot:
+            trung_binh_truot = chuoi.rolling(window=self._cua_so_truot).mean()
+            ax.plot(
+                trung_binh_truot.index,
+                trung_binh_truot.to_numpy(dtype=float),
+                linestyle="--",
+                linewidth=1.5,
+                color="#ff7f0e",
+                label=f"Trung binh truot {self._cua_so_truot} ky",
+            )
+
+        if float(chuoi.min()) >= 0:
+            ax.set_ylim(bottom=0)
+
+        self._dinh_dang_truc(ax)
+        ax.tick_params(axis="x", rotation=30)
+        ax.legend(loc="best")
+        return self._luu_hinh(fig, thu_muc_ra)
+
+
+class BoVeBieuDo:
+    """Lop dieu phoi ve tap hop cac bieu do theo quan he chua (composition).
+
+    Tham so:
+        danh_sach_bieu_do: danh sach cac doi tuong ke thua `BieuDoCoSo`.
+        cot_ngay_thuc_te: ten cot so ngay giao hang thuc te.
+        cot_ngay_du_kien: ten cot so ngay giao hang du kien.
+        cot_do_tre: ten cot do tre giao hang tinh bang ngay.
+
+    Ngoai le:
+        LoiCauHinhBieuDoError: khi danh sach rong hoac chua doi tuong sai kieu.
+    """
+
+    def __init__(
+        self,
+        danh_sach_bieu_do: list[BieuDoCoSo],
+        cot_ngay_thuc_te: str = "Days for shipping (real)",
+        cot_ngay_du_kien: str = "Days for shipment (scheduled)",
+        cot_do_tre: str = "do_tre_ngay",
+    ) -> None:
+        if not danh_sach_bieu_do:
+            raise LoiCauHinhBieuDoError("Danh sach bieu do khong duoc rong.")
+        for phan_tu in danh_sach_bieu_do:
+            if not isinstance(phan_tu, BieuDoCoSo):
+                raise LoiCauHinhBieuDoError(
+                    "Moi phan tu trong BoVeBieuDo phai ke thua BieuDoCoSo."
+                )
+
+        self._danh_sach_bieu_do = list(danh_sach_bieu_do)
+        self._cot_ngay_thuc_te = cot_ngay_thuc_te
+        self._cot_ngay_du_kien = cot_ngay_du_kien
+        self._cot_do_tre = cot_do_tre
+
+    @property
+    def danh_sach_bieu_do(self) -> list[BieuDoCoSo]:
+        """Tra ve ban sao danh sach cac bieu do dang quan ly.
+
+        Tra ve:
+            Danh sach cac doi tuong `BieuDoCoSo`.
+        """
+        return list(self._danh_sach_bieu_do)
+
+    def __len__(self) -> int:
+        """Tra ve so luong bieu do trong bo ve.
+
+        Tra ve:
+            So nguyen la so luong bieu do.
+        """
+        return len(self._danh_sach_bieu_do)
+
+    def __getitem__(self, chi_so: int) -> BieuDoCoSo:
+        """Truy cap mot bieu do theo chi so.
+
+        Tham so:
+            chi_so: vi tri cua bieu do trong danh sach.
+
+        Tra ve:
+            Doi tuong `BieuDoCoSo` tai vi tri `chi_so`.
+        """
+        return self._danh_sach_bieu_do[chi_so]
+
+    def __repr__(self) -> str:
+        """Tra ve mo ta chuoi cua `BoVeBieuDo`.
+
+        Tra ve:
+            Chuoi the hien so luong bieu do dang quan ly.
+        """
+        return f"BoVeBieuDo(so_bieu_do={len(self._danh_sach_bieu_do)})"
+
+    @classmethod
+    def mac_dinh(cls, cau_hinh: dict[str, object] | None = None) -> "BoVeBieuDo":
+        """Tao `BoVeBieuDo` mac dinh phuc vu 3 cau hoi phan tich DataCo Global.
+
+        Tham so:
+            cau_hinh: tu dien tuy chon chua `dpi`, `top_danh_muc` hoac ten cot.
+
+        Tra ve:
+            Doi tuong `BoVeBieuDo` gom 4 bieu do chuan.
+        """
+        tham_so = cau_hinh or {}
+        dpi = int(tham_so.get("dpi", 150))  # type: ignore[arg-type]
+        top_danh_muc = int(tham_so.get("top_danh_muc", 10))  # type: ignore[arg-type]
+
+        cot_phan_khuc = str(tham_so.get("cot_phan_khuc", "Customer Segment"))
+        cot_danh_muc = str(tham_so.get("cot_danh_muc", "Category Name"))
+        cot_doanh_thu = str(tham_so.get("cot_doanh_thu", "Sales"))
+        cot_van_chuyen = str(tham_so.get("cot_van_chuyen", "Shipping Mode"))
+        cot_ngay_dat = str(tham_so.get("cot_ngay_dat", "order date (DateOrders)"))
+        cot_ngay_thuc_te = str(
+            tham_so.get("cot_ngay_thuc_te", "Days for shipping (real)")
+        )
+        cot_ngay_du_kien = str(
+            tham_so.get("cot_ngay_du_kien", "Days for shipment (scheduled)")
+        )
+        cot_do_tre = str(tham_so.get("cot_do_tre", "do_tre_ngay"))
+
+        danh_sach: list[BieuDoCoSo] = [
+            BieuDoSoSanhNhom(
+                cot_nhom=cot_phan_khuc,
+                cot_gia_tri=cot_doanh_thu,
+                tieu_de="Doanh thu theo phan khuc khach hang",
+                nhan_truc_x="Phan khuc khach hang",
+                nhan_truc_y="Tong doanh thu (trieu USD)",
+                ten_tep="h1_doanh_thu_theo_phan_khuc.png",
+                phep_tong_hop="sum",
+                he_so_chia=1e6,
+                nhan_chu_giai="Tong doanh thu (trieu USD)",
+                dpi=dpi,
+            ),
+            BieuDoSoSanhNhom(
+                cot_nhom=cot_danh_muc,
+                cot_gia_tri=cot_doanh_thu,
+                tieu_de=f"Top {top_danh_muc} danh muc san pham theo doanh thu",
+                nhan_truc_x="Tong doanh thu (trieu USD)",
+                nhan_truc_y="Danh muc san pham",
+                ten_tep="h2_top_danh_muc_ban_chay.png",
+                phep_tong_hop="sum",
+                top_n=top_danh_muc,
+                he_so_chia=1e6,
+                ngang=True,
+                nhan_chu_giai="Tong doanh thu (trieu USD)",
+                dpi=dpi,
+            ),
+            BieuDoPhanBo(
+                cot_gia_tri=cot_do_tre,
+                cot_nhom=cot_van_chuyen,
+                tieu_de="Phan bo do tre giao hang theo phuong thuc van chuyen",
+                nhan_truc_x="Phuong thuc van chuyen",
+                nhan_truc_y="Do tre giao hang (ngay)",
+                ten_tep="h3_phan_bo_do_tre_giao_hang.png",
+                moc_tham_chieu=0.0,
+                nhan_moc="Dung han (0 ngay)",
+                dpi=dpi,
+            ),
+            BieuDoChuoiThoiGian(
+                cot_thoi_gian=cot_ngay_dat,
+                cot_gia_tri=cot_doanh_thu,
+                tieu_de="Bien dong doanh thu theo thang",
+                nhan_truc_x="Thoi gian (thang)",
+                nhan_truc_y="Tong doanh thu (trieu USD)",
+                ten_tep="h4_bien_dong_doanh_thu_theo_thoi_gian.png",
+                tan_suat="M",
+                he_so_chia=1e6,
+                cua_so_truot=3,
+                nhan_chu_giai="Doanh thu thang (trieu USD)",
+                dpi=dpi,
+            ),
+        ]
+        return cls(
+            danh_sach_bieu_do=danh_sach,
+            cot_ngay_thuc_te=cot_ngay_thuc_te,
+            cot_ngay_du_kien=cot_ngay_du_kien,
+            cot_do_tre=cot_do_tre,
+        )
+
+    def _chuan_bi_du_lieu(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Tao ban sao an toan va bo sung cot do tre neu chua ton tai.
+
+        Tham so:
+            df: bang du lieu dau vao.
+
+        Tra ve:
+            Bang du lieu ban sao da san sang de ve.
+
+        Ngoai le:
+            BangRongError: khi bang du lieu rong.
+        """
+        if df.empty:
+            raise BangRongError("Bang du lieu rong, khong the ve bieu do.")
+
+        df_ve = df.copy()
+        if (
+            self._cot_do_tre not in df_ve.columns
+            and self._cot_ngay_thuc_te in df_ve.columns
+            and self._cot_ngay_du_kien in df_ve.columns
+        ):
+            thuc_te = pd.to_numeric(df_ve[self._cot_ngay_thuc_te], errors="coerce")
+            du_kien = pd.to_numeric(df_ve[self._cot_ngay_du_kien], errors="coerce")
+            df_ve[self._cot_do_tre] = thuc_te - du_kien
+        return df_ve
+
+    def ve_tat_ca(self, df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
+        """Ve lan luot tat ca cac bieu do trong bo va luu vao thu muc dich.
+
+        Tham so:
+            df: bang du lieu da lam sach.
+            thu_muc_ra: thu muc dich de luu cac tep PNG.
+
+        Tra ve:
+            Danh sach duong dan Path toi cac tep PNG da tao.
+        """
+        df_ve = self._chuan_bi_du_lieu(df)
+        ket_qua: list[Path] = []
+        for bieu_do in self._danh_sach_bieu_do:
+            duong_dan = bieu_do.ve(df_ve, thu_muc_ra)
+            ket_qua.append(duong_dan)
+        return ket_qua
+
+
+def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
+    """Ve toan bo bieu do ket qua tu bang du lieu da lam sach.
+
+    Tham so:
+        df: bang du lieu da lam sach.
+        thu_muc_ra: thu muc dich de luu cac tep bieu do PNG.
+
+    Tra ve:
+        Danh sach duong dan Path toi cac tep PNG da tao.
+
+    Ngoai le:
+        BangRongError: khi bang du lieu rong.
+        ThieuCotError: khi bang du lieu thieu cot bat buoc.
+        CotToanThieuError: khi mot cot bat buoc chi toan gia tri thieu.
+    """
+    bo_ve = BoVeBieuDo.mac_dinh()
+    return bo_ve.ve_tat_ca(df, thu_muc_ra)
