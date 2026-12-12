@@ -27,15 +27,15 @@ Tài liệu mô tả đầy đủ lược đồ, kiểu dữ liệu, đơn vị 
 
 ## 2. Từ điển 35 cột sạch từ bảng Đơn hàng (`Orders`)
 
-Tất cả 35 cột dưới đây có **`0` giá trị thiếu (`NaN = 0`)** và **`0` chuỗi rỗng / giá trị thiếu ẩn** sau khi làm sạch.
+Tất cả 35 cột dưới đây có **`0` giá trị thiếu (`NaN = 0`)** và **`0` chuỗi rỗng / giá trị thiếu ẩn** sau khi làm sạch trên bộ DataCo gốc. Với dữ liệu mới cùng lược đồ, `XuLyGiaTriThieu` áp dụng 3 nhóm quy tắc từ `cau_hinh.yaml` (`loai_dong` cho cột bắt buộc, `dien_mac_dinh` điền `"Khong xac dinh"` cho cột mô tả, `giu_thieu` giữ nguyên `NA`/`NaT` cho ô thiếu lẻ tẻ ở cột không bắt buộc) và luôn phát sinh `CotToanThieuError` nếu bất kỳ cột giữ lại nào thiếu 100%.
 
 | # | Tên cột sạch | Tên cột gốc | `dtype` (`pandas 3.1.2`) | Đơn vị | Miền giá trị thực tế đo được | Ý nghĩa & xử lý làm sạch |
 | :-: | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | `ma_dong_don_hang` | `Order Item Id` | `int64` | Mã định danh | `1 .. 180.519` (`180.519` giá trị duy nhất) | Khóa chính duy nhất của từng dòng mặt hàng trong đơn |
 | 2 | `ma_don_hang` | `Order Id` | `int64` | Mã định danh | `1 .. 77.204` (`65.752` đơn duy nhất) | Mã đơn hàng; một đơn hàng có thể gồm nhiều dòng mặt hàng |
 | 3 | `ma_khach_hang` | `Customer Id` | `int64` | Mã định danh | `1 .. 20.757` (`20.652` khách duy nhất) | Mã định danh nội bộ của khách hàng, không trực tiếp tiết lộ họ tên hay thông tin liên hệ trong bảng dữ liệu |
-| 4 | `ngay_dat_hang` | `order date (DateOrders)` | `datetime64[us]` | Thời điểm (`YYYY-MM-DD HH:MM:SS`) | `2015-01-01 00:00:00` .. `2018-01-31 23:38:00` (`65.752` mốc) | Thời điểm đặt hàng; ép từ chuỗi (`str`) sang `datetime64[us]`, `0` lỗi `NaT` |
-| 5 | `ngay_giao_hang` | `shipping date (DateOrders)` | `datetime64[us]` | Thời điểm (`YYYY-MM-DD HH:MM:SS`) | `2015-01-03 00:00:00` .. `2018-02-06 22:14:00` (`63.701` mốc) | Thời điểm giao hàng; ép từ chuỗi sang `datetime64[us]`, `0` lỗi `NaT`, `0` dòng nhỏ hơn `ngay_dat_hang` |
+| 4 | `ngay_dat_hang` | `order date (DateOrders)` | `datetime64[us]` | Thời điểm (`YYYY-MM-DD HH:MM:SS`) | `2015-01-01 00:00:00` .. `2018-01-31 23:38:00` (`65.752` mốc) | Thời điểm đặt hàng; ép từ chuỗi (`str`) theo định dạng tường minh `%m/%d/%Y %H:%M` (`cau_hinh.yaml`) sang `datetime64[us]`, `0` lỗi `NaT` |
+| 5 | `ngay_giao_hang` | `shipping date (DateOrders)` | `datetime64[us]` | Thời điểm (`YYYY-MM-DD HH:MM:SS`) | `2015-01-03 00:00:00` .. `2018-02-06 22:14:00` (`63.701` mốc) | Thời điểm giao hàng; ép từ chuỗi (`str`) theo định dạng tường minh `%m/%d/%Y %H:%M` (`cau_hinh.yaml`) sang `datetime64[us]`, `0` lỗi `NaT`, `0` dòng nhỏ hơn `ngay_dat_hang` |
 | 6 | `phan_khuc_khach_hang` | `Customer Segment` | `str` | Danh mục | `Consumer`, `Corporate`, `Home Office` (3 giá trị) | Phân khúc khách hàng (trục chính trả lời vế 1 câu hỏi) |
 | 7 | `thi_truong` | `Market` | `str` | Danh mục | `Africa`, `Europe`, `LATAM`, `Pacific Asia`, `USCA` (5 giá trị) | Thị trường bán hàng cấp châu lục/khu vực lớn |
 | 8 | `khu_vuc_dat_hang` | `Order Region` | `str` | Danh mục | `23` khu vực (giá trị đại diện: `Central America`, `Western Europe`, `South America`) | Khu vực nhận hàng; đã cắt khoảng trắng thừa (`17.925` dòng) & gộp khoảng trắng liên tiếp (`4.045` dòng) |
@@ -100,7 +100,7 @@ Bốn cột dưới đây được tổng hợp ở **cấp sản phẩm** sau k
 
 ### 4.2. Bảng truy vết chi tiết các giá trị đã sửa đổi (cấu hình trong `cau_hinh.yaml`)
 
-> **Làm rõ con số địa danh dấu `?`:** Có `6` địa danh lỗi ở `tinh_bang_dat_hang` (`293` dòng) và `6` địa danh lỗi ở `thanh_pho_dat_hang` (`130` dòng), trong đó **`4` địa danh xuất hiện ở cả hai cột** (`Kahramanmara?`, `Bra?ov`, `Gy?r`, `Klaip?da`). Do đó theo phép hợp tập hợp có đúng $6 + 6 - 4 = 8$ địa danh duy nhất (tổng `423` ô).
+> **Làm rõ con số địa danh dấu `?`:** Có `6` địa danh lỗi ở `tinh_bang_dat_hang` (`293` dòng) và `6` địa danh lỗi ở `thanh_pho_dat_hang` (`130` dòng), trong đó **`4` địa danh xuất hiện ở cả hai cột** (`Kahramanmara?`, `Bra?ov`, `Gy?r`, `Klaip?da`). Do đó theo phép hợp tập hợp có đúng `6 + 6 - 4 = 8` địa danh duy nhất (tổng `423` ô).
 
 | Cột sạch | Giá trị gốc | Giá trị sau sửa | Số dòng | Căn cứ xử lý |
 | :--- | :--- | :--- | ---: | :--- |
@@ -122,7 +122,7 @@ Bốn cột dưới đây được tổng hợp ở **cấp sản phẩm** sau k
 
 ## 5. Quy tắc hợp nhất (`HopNhatNguon`) và đối chiếu khóa 2 chiều
 
-1. **Khóa ghép:** Chuỗi tên sản phẩm đã chuẩn hóa (`strip` + gộp khoảng trắng liên tiếp + chữ thường) giữa `Orders.ten_san_pham` và `Logs.Product`.
+1. **Khóa ghép:** Chuỗi tên sản phẩm đã chuẩn hóa (`strip` + gộp khoảng trắng liên tiếp + chữ thường) giữa `Orders.ten_san_pham` và `Logs.ten_san_pham` (cột gốc `Product`).
 2. **Kiểm chứng tính an toàn của khóa:**
    - Không có giá trị thiếu hoặc chuỗi rỗng ở cột khóa của cả 2 bảng (`na = 0`, `empty = 0`).
    - Không có va chạm gom nhầm tên sau chuẩn hóa (`Orders`: `118 → 118`; `Logs`: `76 → 76`).
@@ -139,7 +139,7 @@ Bốn cột dưới đây được tổng hợp ở **cấp sản phẩm** sau k
 ### 6.1. Tóm tắt 6 chiều Chất lượng dữ liệu của bảng đầu ra (39 cột)
 1. **Tính đầy đủ (*Completeness*):** `0` ô `NaN`, `0` chuỗi rỗng hoặc chuỗi thiếu ẩn trên cả 39 cột.
 2. **Tính duy nhất (*Uniqueness*):** `ma_dong_don_hang` duy nhất `180.519/180.519`; `0` dòng trùng toàn phần trên `Orders`; đã loại `3.249` bản ghi trùng toàn phần theo 8 trường trên `Logs` trước khi bỏ `ip`.
-3. **Tính hợp lệ (*Validity*):** Mọi cột số & ngày hợp lệ (`so_luong_dat ∈ [1, 5]`, giá & doanh thu `> 0`, `ty_le_chiet_khau ∈ [0, 0.25]`, `so_ngay_giao >= 0`, `0` dòng `ngay_giao_hang < ngay_dat_hang`, `0` lỗi `NaT`); đã sửa `3` dòng trượt cột ở `tinh_bang_khach_hang` / `thanh_pho_khach_hang`.
+3. **Tính hợp lệ (*Validity*):** Mọi cột số & ngày hợp lệ (`so_luong_dat ∈ [1, 5]`, giá & doanh thu `> 0`, `ty_le_chiet_khau ∈ [0, 0.25]`, `so_ngay_giao >= 0`, `0` dòng `ngay_giao_hang < ngay_dat_hang`, `0` lỗi `NaT` khi ép theo `%m/%d/%Y %H:%M`; khoá thống kê `kieu_sai` đếm tổng số ô ngày được chuẩn hoá từ chuỗi CSV sang `datetime64`: `361.038` ở `Orders` và `466.728` ở `Logs`); đã sửa `3` dòng trượt cột ở `tinh_bang_khach_hang` / `thanh_pho_khach_hang`.
 4. **Tính nhất quán (*Consistency*):** `11/11` bộ phận, `51/51` danh mục (sau tách hậu tố `'Electronics (Footwear)'` & `'Electronics (Outdoors)'`), `118/118` sản phẩm đạt quan hệ 1–1; đã chuẩn hóa `'EE. UU.'` → `'Estados Unidos'` (`111.146` dòng); tổng `136.335` ô chuỗi trên `Orders` (không đếm trùng giữa các quy tắc) và `480.100` ô chuỗi trên `Logs` được chuẩn hóa.
 5. **Tính chính xác (*Accuracy*):** Đã khôi phục `8` địa danh bị lỗi dấu `?` (`293` dòng `tinh_bang_dat_hang`, `130` dòng `thanh_pho_dat_hang`) bằng bảng ánh xạ trong `cau_hinh.yaml`; ghi nhận rõ nhãn gốc `'Electronics'` từ hệ thống DataCo chứa sản phẩm thực tế là dép (`Footwear`, mã `13`) và bóng Golf (`Outdoors`, mã `37`).
 6. **Tính kịp thời (*Timeliness*):** `Orders` phủ đủ ngày trong 37 tháng (`01/2015 – 01/2018`); `Logs` chỉ phủ 5 tháng cuối (`09/2017 – 01/2018`).
