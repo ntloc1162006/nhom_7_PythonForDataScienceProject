@@ -10,11 +10,12 @@ import pytest
 GOC_KHO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GOC_KHO / "src"))
 
-from chuoi_cung_ung.cau_hinh import CauHinh  # noqa: E402
+from chuoi_cung_ung.cau_hinh import CauHinh, LoiCauHinh  # noqa: E402
 from chuoi_cung_ung.lam_sach import (  # noqa: E402
     BoLamSach,
     ChuanHoaDanhMuc,
     CotToanThieuError,
+    LoaiBanGhiTrung,
     lam_sach,
     thong_ke_lam_sach,
 )
@@ -275,6 +276,23 @@ def test_lam_sach_hop_nhat_nguon_khong_nhan_dong() -> None:
     assert tk_hn["so_sp_chi_don_hang"] == 2
     assert tk_hn["so_sp_chi_nhat_ky"] == 1
 
+    # Thong ke theo tung nguon khong bi ghi de sau xu_ly_va_hop_nhat
+    assert bo.thong_ke_theo_nguon["don_hang"] == {
+        "gia_tri_thieu": 15,
+        "ban_ghi_trung": 2,
+        "kieu_sai": 16,
+        "danh_muc_chuan_hoa": 13,
+    }
+    assert bo.thong_ke_theo_nguon["nhat_ky"] == {
+        "gia_tri_thieu": 0,
+        "ban_ghi_trung": 2,
+        "kieu_sai": 13,
+        "danh_muc_chuan_hoa": 13,
+    }
+    assert thong_ke_lam_sach(_doc_don_hang_mau(), ket_qua) == (
+        bo.thong_ke_theo_nguon["don_hang"]
+    )
+
 
 def test_lam_sach_bo_lam_sach_eq_va_repr() -> None:
     """Kiểm tra __eq__, __repr__, thong_ke_gan_nhat và @staticmethod chuan_hoa_chuoi."""
@@ -311,13 +329,93 @@ def test_lam_sach_ep_kieu_int32_float32_ve_64bit() -> None:
     assert str(df_sach["doanh_thu_gop"].dtype) == "float64"
 
 
-def test_thong_ke_lam_sach_bang_sau_khong_khop() -> None:
-    """Bảng 'sau' sai lược đồ cột hoặc sai số dòng phải phát sinh ngoại lệ dự án."""
+def test_thong_ke_lam_sach_bang_sau_khong_khop(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Bảng 'sau' sai lược đồ, số dòng hoặc giá trị phải báo lỗi; gọi hợp lệ không lặp log."""
     df_tho = _doc_don_hang_mau()
     df_sach = lam_sach(df_tho)
+
+    with caplog.at_level(logging.INFO, logger="chuoi_cung_ung.lam_sach"):
+        caplog.clear()
+        _ = thong_ke_lam_sach(df_tho, df_sach)
+    assert len(caplog.records) == 0
 
     with pytest.raises(ThieuCotError):
         thong_ke_lam_sach(df_tho, pd.DataFrame({"x": [1, 2, 3]}))
 
     with pytest.raises(LoiDuAn):
         thong_ke_lam_sach(df_tho, df_sach.iloc[:3].copy())
+
+    df_sai_gia_tri = df_sach.copy()
+    df_sai_gia_tri.loc[0, "doanh_thu_thuc"] = -999999.0
+    with pytest.raises(LoiDuAn):
+        thong_ke_lam_sach(df_tho, df_sai_gia_tri)
+
+
+def test_lam_sach_ca_bien_lop_con() -> None:
+    """Kiểm chứng nhánh báo lỗi biên của LoaiBanGhiTrung, HopNhatNguon và BoLamSach."""
+    dh_tho = _doc_don_hang_mau()
+    with pytest.raises(LoiCauHinh):
+        LoaiBanGhiTrung([])
+    with pytest.raises(ThieuCotError):
+        LoaiBanGhiTrung(["cot_khong_ton_tai"]).xu_ly(dh_tho)
+
+    ch = CauHinh.tu_tep_yaml(TEP_CAU_HINH)
+    with pytest.raises(LoiCauHinh):
+        BoLamSach({})
+    with pytest.raises(LoiCauHinh):
+        BoLamSach(ch.lay("lam_sach"), bo_don_hang={})
+
+    bo = BoLamSach.tu_cau_hinh(ch)
+    dh_sach = bo.lam_sach(dh_tho)
+    nk_sach = bo.lam_sach(_doc_nhat_ky_mau())
+
+    with pytest.raises(BangRongError):
+        bo.hop_nhat_nguon.hop_nhat(pd.DataFrame(), nk_sach)
+    with pytest.raises(BangRongError):
+        bo.hop_nhat_nguon.hop_nhat(dh_sach, pd.DataFrame())
+
+    with pytest.raises(ThieuCotError):
+        bo.hop_nhat_nguon.hop_nhat(
+            dh_sach.drop(columns=["ten_san_pham"]), nk_sach
+        )
+    with pytest.raises(ThieuCotError):
+        bo.hop_nhat_nguon.hop_nhat(
+            dh_sach, nk_sach.drop(columns=["duong_dan"])
+        )
+
+    da_hop_nhat = bo.hop_nhat_nguon.hop_nhat(dh_sach, nk_sach)
+    with pytest.raises(LoiDuAn):
+        bo.hop_nhat_nguon.hop_nhat(da_hop_nhat, nk_sach)
+
+
+def test_lam_sach_ngay_khoang_trang_so_le_va_bang_so() -> None:
+    """Kiểm chứng ngày có khoảng trắng, số lẻ ở cột nguyên và Customer State toàn số."""
+    df_ngay_le = _doc_don_hang_mau()
+    df_ngay_le.loc[
+        df_ngay_le["Order Item Id"] == 102, "order date (DateOrders)"
+    ] = "  10/15/2017 12:30  "
+    df_ngay_le["Order Item Quantity"] = df_ngay_le[
+        "Order Item Quantity"
+    ].astype("float64")
+    df_ngay_le.loc[df_ngay_le["Order Item Id"] == 101, "Order Item Quantity"] = 1.5
+    df_ngay_le["Days for shipping (real)"] = df_ngay_le[
+        "Days for shipping (real)"
+    ].astype("float64")
+    df_ngay_le.loc[
+        df_ngay_le["Order Item Id"] == 106, "Days for shipping (real)"
+    ] = 3.5
+
+    kq = lam_sach(df_ngay_le).set_index("ma_dong_don_hang")
+    assert 101 not in kq.index
+    assert pd.notna(kq.loc[102, "ngay_dat_hang"])
+    assert pd.isna(kq.loc[106, "so_ngay_giao_thuc_te"])
+    assert str(kq["so_ngay_giao_thuc_te"].dtype) == "Int64"
+
+    df_truot_so = _doc_don_hang_mau()
+    df_truot_so = df_truot_so.loc[df_truot_so["Order Item Id"] == 103].copy()
+    df_truot_so["Customer State"] = df_truot_so["Customer State"].astype("int64")
+    kq_truot = lam_sach(df_truot_so)
+    assert kq_truot.loc[0, "tinh_bang_khach_hang"] == "CA"
+    assert kq_truot.loc[0, "thanh_pho_khach_hang"] == "Khong xac dinh"
