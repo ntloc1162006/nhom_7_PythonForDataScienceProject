@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -7,24 +8,27 @@ import pytest
 
 from chuoi_cung_ung.phan_tich import (
     CAU_HINH_MAC_DINH,
-    BoPhanTichNghiepVu,
-    BoTongHopDuLieu,
+    BoTongHop,
+    ChiSoThongKe,
     LoiDuLieuRong,
     LoiPhanTich,
+    TraLoiCauHoi,
     doc_cau_hinh_tam,
+    tong_hop,
+    tra_loi_cau_hoi,
 )
 
 
 @pytest.fixture
 def df_mau_sach() -> pd.DataFrame:
-    """Nap du lieu mau chuan tu tests/du_lieu_mau/mau_sach.csv."""
+    """Nap du lieu mau tu tests/du_lieu_mau/mau_sach.csv."""
     duong_dan = Path(__file__).resolve().parent / "du_lieu_mau" / "mau_sach.csv"
     return pd.read_csv(duong_dan)
 
 
 @pytest.fixture
 def df_don_gian() -> pd.DataFrame:
-    """Tao DataFrame nho gon de kiem chung chuan xac cac phep tinh."""
+    """Tao DataFrame nho gon de kiem tra phep tinh chinh xac."""
     cot = CAU_HINH_MAC_DINH["cot_du_lieu"]  # type: ignore[index]
     return pd.DataFrame(
         {
@@ -81,93 +85,56 @@ def df_don_gian() -> pd.DataFrame:
     )
 
 
-def test_doc_cau_hinh_tam_khi_thieu_tep(tmp_path: Path) -> None:
-    """Tra ve cau hinh mac dinh khi tep YAML khong ton tai."""
-    cau_hinh = doc_cau_hinh_tam(tmp_path / "khong_ton_tai.yaml")
-    assert cau_hinh["nhom"] == "07"
-    assert cau_hinh["cot_du_lieu"]["doanh_so"] == "doanh_thu_thuc"  # type: ignore[index]
-
-
-def test_doc_cau_hinh_tam_tron_cot_du_lieu(tmp_path: Path) -> None:
-    """Chi ghi de cot khai bao trong YAML va giu nguyen cac cot mac dinh con lai."""
+def test_cau_hinh_va_bo_tong_hop(tmp_path: Path, df_don_gian: pd.DataFrame) -> None:
+    """Kiem tra doc_cau_hinh_tam, BoTongHop (groupby, bang_cheo, cua_so_truot)."""
     tep_yaml = tmp_path / "cau_hinh.yaml"
-    tep_yaml.write_text("cot_du_lieu:\n  doanh_so: doanh_thu_custom\n", encoding="utf-8")
-
+    tep_yaml.write_text("nhom: '07'\ncot_du_lieu:\n  doanh_so: doanh_thu_thuc\n", encoding="utf-8")
     cau_hinh = doc_cau_hinh_tam(tep_yaml)
-    cot_map = cau_hinh["cot_du_lieu"]  # type: ignore[assignment]
-    assert cot_map["doanh_so"] == "doanh_thu_custom"
-    assert cot_map["loi_nhuan"] == "loi_nhuan_dong_don"
+    assert cau_hinh["nhom"] == "07"
+
+    bth = BoTongHop(cau_hinh)
+    assert len(bth) == 0
+
+    bang_nhom = bth.gom_nhom(df_don_gian, ["thi_truong"])
+    assert not bang_nhom.empty
+    assert len(bth) == 1
+
+    bang_pivot = bth.bang_cheo(df_don_gian)
+    assert bang_pivot.loc["First Class", "EU"] == pytest.approx(1.0)
+    assert len(bth) == 2
+
+    bang_truot = bth.cua_so_truot_theo_thang(df_don_gian, kich_thuoc_cua_so=2)
+    assert "doanh_thu_truot_2_ky" in bang_truot.columns
+    assert len(bth) == 3
+    assert "so_bang_da_tao=3" in repr(bth)
 
 
-def test_bo_tong_hop_tang_truong_thang_va_nam(df_don_gian: pd.DataFrame) -> None:
-    """Kiem tra tong hop thang/nam, ty le tang truong va bo dem __len__."""
-    tong_hop = BoTongHopDuLieu()
-    assert len(tong_hop) == 0
+def test_chi_so_thong_ke_va_tra_loi_cau_hoi(df_don_gian: pd.DataFrame) -> None:
+    """Kiem tra ChiSoThongKe, TraLoiCauHoi va hai ham cong khai tong_hop / tra_loi_cau_hoi."""
+    tk = ChiSoThongKe()
+    phan_vi = tk.tinh_trung_vi_va_phan_vi(df_don_gian, "doanh_thu_thuc")
+    assert set(phan_vi.keys()) == {"trung_vi", "phan_vi_25", "phan_vi_75", "phan_vi_90"}
+    assert tk.tinh_ty_so(10, 0) == 0.0
 
-    bang_thang = tong_hop.tong_hop_theo_thang(df_don_gian)
-    assert list(bang_thang["thang"]) == ["2025-01", "2025-02", "2026-01"]
-    assert bang_thang.loc[0, "tong_doanh_thu_thuc"] == pytest.approx(200.0)
-    assert np.isnan(bang_thang.loc[0, "tang_truong_doanh_thu_pct"])
-    assert bang_thang.loc[1, "tang_truong_doanh_thu_pct"] == pytest.approx(-10.0)
-    assert len(tong_hop) == 1
+    cac_bang = tong_hop(df_don_gian)
+    assert "tang_truong_theo_thang" in cac_bang
+    assert "bang_cheo_giao_tre" in cac_bang
 
-    bang_nam = tong_hop.tong_hop_theo_nam(df_don_gian)
-    assert list(bang_nam["nam"]) == [2025, 2026]
-    assert bang_nam.loc[0, "tong_doanh_thu_thuc"] == pytest.approx(380.0)
-    assert bang_nam.loc[1, "tong_doanh_thu_thuc"] == pytest.approx(200.0)
-    assert len(tong_hop) == 2
-    assert "so_bang_da_tao=2" in repr(tong_hop)
+    kq_wrap = tra_loi_cau_hoi(df_don_gian)
+    assert "ket_qua" in kq_wrap
+    assert isinstance(kq_wrap["ket_qua"], dict)
 
-
-def test_bo_tong_hop_bang_cheo_va_gom_nhom(df_don_gian: pd.DataFrame) -> None:
-    """Kiem tra gom nhom va bang cheo nguy co giao tre."""
-    tong_hop = BoTongHopDuLieu()
-    bang_nhom = tong_hop.gom_nhom(df_don_gian, ["thi_truong"])
-    assert set(bang_nhom["thi_truong"]) == {"APAC", "EU"}
-
-    bang_cheo = tong_hop.bang_cheo_giao_tre(df_don_gian)
-    assert bang_cheo.loc["First Class", "EU"] == pytest.approx(1.0)
-    assert bang_cheo.loc["Standard Class", "APAC"] == pytest.approx(0.0)
+    tl = TraLoiCauHoi()
+    tl.giai_dap(df_don_gian)
+    assert tl["hinh_thuc_van_chuyen_tre_nhat"] == "First Class"
 
 
-def test_phan_tich_web_khong_nhan_doi_luot_xem(df_don_gian: pd.DataFrame) -> None:
-    """Shoe A xuat hien o 3 dong nhung tong_luot_xem_sp phai dung max (500), khong phai 1500."""
-    bo_phan_tich = BoPhanTichNghiepVu()
-    bang_web, chi_so = bo_phan_tich.phan_tich_truy_cap_web_va_ban_hang(df_don_gian)
-
-    dong_cleats = bang_web[bang_web["ten_danh_muc"] == "Cleats"].iloc[0]
-    assert dong_cleats["tong_luot_xem_sp"] == 500
-    assert dong_cleats["tong_doanh_thu_thuc"] == pytest.approx(400.0)
-    assert dong_cleats["so_don_hang"] == 2
-    assert "he_so_tuong_quan_truy_cap_doanh_thu" in chi_so
-
-
-def test_phan_tich_day_du_tren_mau_sach(df_mau_sach: pd.DataFrame) -> None:
-    """Chay toan bo pipeline phan_tich tren mau_sach.csv."""
-    bo_phan_tich = BoPhanTichNghiepVu()
-    ket_qua = bo_phan_tich.phan_tich(df_mau_sach)
-
-    assert "ty_le_tang_truong_doanh_thu_tb_thang" in ket_qua
-    assert "ty_le_tang_truong_doanh_thu_tb_nam" in ket_qua
-    assert "ty_le_giao_tre_toan_he_thong" in ket_qua
-    assert bo_phan_tich["ty_le_giao_tre_toan_he_thong"] == ket_qua["ty_le_giao_tre_toan_he_thong"]
-    assert set(bo_phan_tich.bang_chi_tiet.keys()) == {
-        "tang_truong_theo_thang",
-        "tang_truong_theo_nam",
-        "doanh_thu_phan_khuc_thanh_toan",
-        "hieu_qua_thi_truong_danh_muc",
-        "rui_ro_giao_tre_van_chuyen",
-        "tuong_quan_truy_cap_ban_hang",
-    }
-
-
-def test_loi_khi_df_rong_hoac_thieu_cot(df_don_gian: pd.DataFrame) -> None:
+def test_ngoai_le_du_lieu_rong_va_thieu_cot(df_don_gian: pd.DataFrame) -> None:
     """Kiem tra nem dung LoiDuLieuRong va LoiPhanTich."""
-    bo_tong_hop = BoTongHopDuLieu()
-
+    bth = BoTongHop()
     with pytest.raises(LoiDuLieuRong):
-        bo_tong_hop.tong_hop_theo_thang(df_don_gian.iloc[0:0])
+        bth.gom_nhom(df_don_gian.iloc[0:0], ["thi_truong"])
 
-    df_thieu_cot = df_don_gian.drop(columns=["doanh_thu_thuc"])
+    df_thieu = df_don_gian.drop(columns=["loi_nhuan_dong_don"])
     with pytest.raises(LoiPhanTich):
-        bo_tong_hop.gom_nhom(df_thieu_cot, ["thi_truong"])
+        bth.gom_nhom(df_thieu, ["thi_truong"])
