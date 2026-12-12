@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from chuoi_cung_ung.cau_hinh import CauHinh
+from chuoi_cung_ung.cau_hinh import CauHinh, LoiCauHinh
 from chuoi_cung_ung.lop_co_so import BangRongError, LoiDuAn, ThieuCotError
 
 nhat_ky = logging.getLogger(__name__)
@@ -42,7 +42,15 @@ class LoaiBanGhiTrung:
 
         Tham so:
             cot_xet_trung: danh sách cột dùng để xét trùng; None nghĩa là xét mọi cột.
+
+        Ngoai le:
+            LoiCauHinh: khi cot_xet_trung là danh sách rỗng.
         """
+        if cot_xet_trung is not None and len(cot_xet_trung) == 0:
+            raise LoiCauHinh(
+                "cot_xet_trung không được là danh sách rỗng; "
+                "dùng None (null) để xét trùng toàn bộ cột."
+            )
         self.cot_xet_trung = (
             list(cot_xet_trung) if cot_xet_trung is not None else None
         )
@@ -125,8 +133,13 @@ class ChuanHoaKieu:
                 continue
             so_na_truoc = int(ket_qua[cot].isna().sum())
             so_o_chuyen += int(ket_qua[cot].notna().sum())
+            gia_tri = (
+                ket_qua[cot].str.strip()
+                if _la_cot_chuoi(ket_qua[cot])
+                else ket_qua[cot]
+            )
             ket_qua[cot] = pd.to_datetime(
-                ket_qua[cot], format=self.dinh_dang_ngay, errors="coerce"
+                gia_tri, format=self.dinh_dang_ngay, errors="coerce"
             )
             so_nat_moi = int(ket_qua[cot].isna().sum()) - so_na_truoc
             if so_nat_moi > 0:
@@ -138,47 +151,64 @@ class ChuanHoaKieu:
                 )
         return so_o_chuyen
 
-    def _ep_cot_so(self, ket_qua: pd.DataFrame) -> int:
-        """Ép các cột số nguyên và số thực, ghi cảnh báo nếu có ô không ép được."""
-        so_o_chuyen = 0
-        for cot in self.cot_so_nguyen:
-            if cot not in ket_qua.columns:
-                continue
-            if str(ket_qua[cot].dtype) in ("int64", "Int64"):
-                continue
-            so_na_truoc = int(ket_qua[cot].isna().sum())
-            if not pd.api.types.is_numeric_dtype(ket_qua[cot].dtype):
-                so_o_chuyen += int(ket_qua[cot].notna().sum())
-            so = pd.to_numeric(ket_qua[cot], errors="coerce")
-            so_na_moi = int(so.isna().sum()) - so_na_truoc
-            if so_na_moi > 0:
-                nhat_ky.warning(
-                    "ChuanHoaKieu: %d o sai dinh dang so nguyen o cot '%s' "
-                    "da chuyen thanh NA.",
-                    so_na_moi,
-                    cot,
-                )
+    def _chuyen_cot_so(
+        self, ket_qua: pd.DataFrame, cot: str, *, la_so_nguyen: bool
+    ) -> int:
+        """Ép một cột số về int64/Int64 hoặc float64 và cảnh báo nếu có ô lỗi."""
+        kieu_hien_tai = str(ket_qua[cot].dtype)
+        da_dung_kieu = (
+            kieu_hien_tai in ("int64", "Int64")
+            if la_so_nguyen
+            else kieu_hien_tai == "float64"
+        )
+        if da_dung_kieu:
+            return 0
+
+        la_so_san = pd.api.types.is_numeric_dtype(ket_qua[cot].dtype)
+        so_na_truoc = int(ket_qua[cot].isna().sum())
+        so_chuyen = 0 if la_so_san else int(ket_qua[cot].notna().sum())
+
+        so = pd.to_numeric(ket_qua[cot], errors="coerce")
+        if la_so_nguyen:
+            khong_nguyen = so.notna() & (
+                so.isin([float("inf"), float("-inf")]) | ((so % 1) != 0)
+            )
+            if khong_nguyen.any():
+                so = so.mask(khong_nguyen)
+
+        so_na_moi = int(so.isna().sum()) - so_na_truoc
+        if so_na_moi > 0:
+            if la_so_san:
+                so_chuyen += so_na_moi
+            nhan = "so nguyen" if la_so_nguyen else "so thuc"
+            nhat_ky.warning(
+                "ChuanHoaKieu: %d o sai dinh dang %s o cot '%s' "
+                "da chuyen thanh NA.",
+                so_na_moi,
+                nhan,
+                cot,
+            )
+
+        if la_so_nguyen:
             kieu_dich = "Int64" if so.isna().any() else "int64"
             ket_qua[cot] = so.astype(kieu_dich)
-
-        for cot in self.cot_so_thuc:
-            if cot not in ket_qua.columns:
-                continue
-            if str(ket_qua[cot].dtype) == "float64":
-                continue
-            so_na_truoc = int(ket_qua[cot].isna().sum())
-            if not pd.api.types.is_numeric_dtype(ket_qua[cot].dtype):
-                so_o_chuyen += int(ket_qua[cot].notna().sum())
-            so = pd.to_numeric(ket_qua[cot], errors="coerce")
-            so_na_moi = int(so.isna().sum()) - so_na_truoc
-            if so_na_moi > 0:
-                nhat_ky.warning(
-                    "ChuanHoaKieu: %d o sai dinh dang so thuc o cot '%s' "
-                    "da chuyen thanh NaN.",
-                    so_na_moi,
-                    cot,
-                )
+        else:
             ket_qua[cot] = so.astype("float64")
+        return so_chuyen
+
+    def _ep_cot_so(self, ket_qua: pd.DataFrame) -> int:
+        """Ép toàn bộ cột số nguyên và số thực theo danh sách cấu hình."""
+        so_o_chuyen = 0
+        for cot in self.cot_so_nguyen:
+            if cot in ket_qua.columns:
+                so_o_chuyen += self._chuyen_cot_so(
+                    ket_qua, cot, la_so_nguyen=True
+                )
+        for cot in self.cot_so_thuc:
+            if cot in ket_qua.columns:
+                so_o_chuyen += self._chuyen_cot_so(
+                    ket_qua, cot, la_so_nguyen=False
+                )
         return so_o_chuyen
 
     def xu_ly(self, bang: pd.DataFrame) -> pd.DataFrame:
@@ -272,10 +302,24 @@ class ChuanHoaDanhMuc:
         mau_sai = self.sua_truot_cot["mau_bang_sai"]
         mau_bang = self.sua_truot_cot["mau_ma_bang"]
         gia_tri_tp = self.sua_truot_cot["gia_tri_thanh_pho_thay_the"]
-        mat_na = ket_qua[cot_bang].str.match(mau_sai, na=False) & ket_qua[
-            cot_tp
-        ].str.match(mau_bang, na=False)
+        s_bang = (
+            ket_qua[cot_bang]
+            if _la_cot_chuoi(ket_qua[cot_bang])
+            else ket_qua[cot_bang].astype("str")
+        )
+        s_tp = (
+            ket_qua[cot_tp]
+            if _la_cot_chuoi(ket_qua[cot_tp])
+            else ket_qua[cot_tp].astype("str")
+        )
+        mat_na = s_bang.str.match(mau_sai, na=False) & s_tp.str.match(
+            mau_bang, na=False
+        )
         if mat_na.any():
+            if not _la_cot_chuoi(ket_qua[cot_bang]):
+                ket_qua[cot_bang] = s_bang
+            if not _la_cot_chuoi(ket_qua[cot_tp]):
+                ket_qua[cot_tp] = s_tp
             ket_qua.loc[mat_na, cot_bang] = ket_qua.loc[mat_na, cot_tp]
             ket_qua.loc[mat_na, cot_tp] = gia_tri_tp
 
@@ -327,8 +371,14 @@ class ChuanHoaDanhMuc:
         self._ap_tach_ten_trung_ma(ket_qua)
 
         so_o_doi = 0
-        for cot in cot_chuoi:
-            s_truoc = truoc_chuoi[cot]
+        for cot in ket_qua.columns:
+            if not _la_cot_chuoi(ket_qua[cot]):
+                continue
+            s_truoc = (
+                truoc_chuoi[cot]
+                if cot in truoc_chuoi.columns
+                else bang[cot].astype("str")
+            )
             s_sau = ket_qua[cot]
             khac = s_truoc.notna() & s_sau.notna() & (s_truoc != s_sau)
             so_o_doi += int(khac.sum())
@@ -486,6 +536,18 @@ class HopNhatNguon:
         if thieu_nk:
             raise ThieuCotError(thieu_nk)
 
+        cot_ra = (
+            self.cau_hinh["cot_tong_xem"],
+            self.cau_hinh["cot_tong_them_gio"],
+            self.cau_hinh["cot_so_ngay_truy_cap"],
+            self.cau_hinh["cot_co_du_lieu_log"],
+        )
+        cot_trung_ra = [c for c in cot_ra if c in don_hang.columns]
+        if cot_trung_ra:
+            raise LoiDuAn(
+                f"Bảng đơn hàng đã tồn tại cột kết quả hợp nhất: {cot_trung_ra}"
+            )
+
     def _gom_nhat_ky(self, nhat_ky_truy_cap: pd.DataFrame) -> pd.DataFrame:
         """Tách hành vi xem/thêm giỏ từ URL và gom nhật ký về 1 dòng mỗi sản phẩm."""
         nk = nhat_ky_truy_cap.copy()
@@ -499,15 +561,16 @@ class HopNhatNguon:
             .str.rstrip("/")
             .str.lower()
         )
-        hau_to = self.cau_hinh["hau_to_them_gio"]
-        doan_sp = self.cau_hinh["doan_trang_san_pham"]
+        hau_to = self.cau_hinh["hau_to_them_gio"].lower()
+        doan_sp = self.cau_hinh["doan_trang_san_pham"].lower()
         nk["_la_them_gio"] = duong_dan.str.endswith(hau_to, na=False)
         nk["_la_xem"] = duong_dan.str.contains(
             doan_sp, regex=False, na=False
         ) & (~nk["_la_them_gio"])
-        nk["_ngay"] = pd.to_datetime(
-            nk[self.cau_hinh["cot_thoi_diem"]], errors="coerce"
-        ).dt.date
+        cot_tg = nk[self.cau_hinh["cot_thoi_diem"]]
+        if not pd.api.types.is_datetime64_any_dtype(cot_tg.dtype):
+            cot_tg = pd.to_datetime(cot_tg, errors="coerce")
+        nk["_ngay"] = cot_tg.dt.date
 
         bang_gom = (
             nk.dropna(subset=["_khoa_sp"])
@@ -637,7 +700,29 @@ class BoLamSach:
             bo_don_hang: tập 4 đối tượng xử lý cho nguồn đơn hàng (tuỳ chọn).
             bo_nhat_ky: tập 4 đối tượng xử lý cho nguồn nhật ký (tuỳ chọn).
             hop_nhat_nguon: đối tượng HopNhatNguon (tuỳ chọn).
+
+        Ngoai le:
+            LoiCauHinh: khi cấu hình hoặc bộ xử lý truyền vào thiếu khoá bắt buộc.
         """
+        if not isinstance(cau_hinh_lam_sach, dict):
+            raise LoiCauHinh("Cấu hình lam_sach phải là một từ điển (dict).")
+        khoa_muc = ("don_hang", "nhat_ky", "hop_nhat")
+        muc_thieu = [k for k in khoa_muc if k not in cau_hinh_lam_sach]
+        if muc_thieu:
+            raise LoiCauHinh(f"Thiếu mục cấu hình lam_sach: {muc_thieu}")
+
+        khoa_buoc = (
+            "loai_trung",
+            "chuan_hoa_kieu",
+            "chuan_hoa_danh_muc",
+            "xu_ly_thieu",
+        )
+        for ten, bo in (("bo_don_hang", bo_don_hang), ("bo_nhat_ky", bo_nhat_ky)):
+            if bo is not None:
+                thieu_buoc = [k for k in khoa_buoc if k not in bo]
+                if thieu_buoc:
+                    raise LoiCauHinh(f"Thiếu bước xử lý trong {ten}: {thieu_buoc}")
+
         self.cau_hinh = copy.deepcopy(cau_hinh_lam_sach)
         self.bo_don_hang = (
             dict(bo_don_hang)
@@ -655,6 +740,7 @@ class BoLamSach:
             else HopNhatNguon(self.cau_hinh["hop_nhat"])
         )
         self._thong_ke_gan_nhat: dict[str, int] = {}
+        self._thong_ke_theo_nguon: dict[str, dict[str, int]] = {}
 
     @staticmethod
     def _tao_bo_xu_ly(cau_hinh_nguon: dict) -> dict:
@@ -699,6 +785,11 @@ class BoLamSach:
     def thong_ke_gan_nhat(self) -> dict[str, int]:
         """Bản sao thống kê 4 nhóm khuyết tật của lần chạy lam_sach gần nhất."""
         return dict(self._thong_ke_gan_nhat)
+
+    @property
+    def thong_ke_theo_nguon(self) -> dict[str, dict[str, int]]:
+        """Bản sao thống kê tách riêng từng nguồn ('don_hang', 'nhat_ky')."""
+        return copy.deepcopy(self._thong_ke_theo_nguon)
 
     def _nhan_dien_nguon(self, bang: pd.DataFrame) -> str:
         """Xác định bảng thuộc nguồn đơn hàng hay nhật ký và kiểm tra đủ cột gốc."""
@@ -770,7 +861,7 @@ class BoLamSach:
         bang = bo_xu_ly["chuan_hoa_danh_muc"].xu_ly(bang)
         bang = bo_xu_ly["xu_ly_thieu"].xu_ly(bang)
 
-        self._thong_ke_gan_nhat = {
+        thong_ke = {
             "gia_tri_thieu": int(
                 so_na_cot_bo + bo_xu_ly["xu_ly_thieu"].so_o_thieu
             ),
@@ -780,6 +871,8 @@ class BoLamSach:
                 bo_xu_ly["chuan_hoa_danh_muc"].so_o_chuan_hoa
             ),
         }
+        self._thong_ke_gan_nhat = thong_ke
+        self._thong_ke_theo_nguon[loai] = dict(thong_ke)
 
         bang = bang.reset_index(drop=True)
         nhat_ky.info(
@@ -806,7 +899,7 @@ class BoLamSach:
         Ngoai le:
             BangRongError: khi bảng truoc rỗng.
             ThieuCotError: khi bảng truoc hoặc sau thiếu cột tương ứng.
-            LoiDuAn: khi số dòng bảng sau không khớp với kết quả làm sạch truoc.
+            LoiDuAn: khi nội dung bảng sau không khớp với kết quả làm sạch truoc.
         """
         self._nhan_dien_nguon(truoc)
         if truoc.equals(sau):
@@ -816,14 +909,21 @@ class BoLamSach:
                 "kieu_sai": 0,
                 "danh_muc_chuan_hoa": 0,
             }
-        ket_qua = self.lam_sach(truoc)
+
+        muc_log_cu = nhat_ky.level
+        try:
+            nhat_ky.setLevel(logging.CRITICAL + 1)
+            ket_qua = self.lam_sach(truoc)
+        finally:
+            nhat_ky.setLevel(muc_log_cu)
+
         cot_thieu_sau = [c for c in ket_qua.columns if c not in sau.columns]
         if cot_thieu_sau:
             raise ThieuCotError(cot_thieu_sau)
-        if len(sau) != len(ket_qua):
+        sau_doi_chieu = sau[list(ket_qua.columns)].reset_index(drop=True)
+        if not ket_qua.equals(sau_doi_chieu):
             raise LoiDuAn(
-                f"Bảng 'sau' ({len(sau)} dòng) không khớp với kết quả "
-                f"làm sạch bảng 'truoc' ({len(ket_qua)} dòng)."
+                "Bảng 'sau' không khớp với kết quả làm sạch bảng 'truoc'."
             )
         return self.thong_ke_gan_nhat
 
@@ -905,6 +1005,7 @@ def thong_ke_lam_sach(
 
     Ngoai le:
         BangRongError: khi bảng truoc rỗng.
-        ThieuCotError: khi bảng truoc không khớp lược đồ dự án.
+        ThieuCotError: khi bảng truoc hoặc sau thiếu cột tương ứng.
+        LoiDuAn: khi nội dung bảng sau không khớp với kết quả làm sạch truoc.
     """
     return _bo_lam_sach_mac_dinh().thong_ke(truoc, sau)
