@@ -614,7 +614,9 @@ class BieuDoChuoiThoiGian(BieuDoCoSo):
         """
         self.kiem_tra_du_lieu(df, self._cot_bat_buoc)
 
-        moc_thoi_gian = pd.to_datetime(df[self._cot_thoi_gian], errors="coerce")
+        moc_thoi_gian = pd.to_datetime(
+            df[self._cot_thoi_gian], format="mixed", errors="coerce"
+        )
         if moc_thoi_gian.isna().all():
             raise CotToanThieuError(
                 f"Cot thoi gian '{self._cot_thoi_gian}' khong co gia tri ngay hop le."
@@ -692,8 +694,8 @@ class BoVeBieuDo:
     def __init__(
         self,
         danh_sach_bieu_do: list[BieuDoCoSo],
-        cot_ngay_thuc_te: str = "Days for shipping (real)",
-        cot_ngay_du_kien: str = "Days for shipment (scheduled)",
+        cot_ngay_thuc_te: str = "so_ngay_giao_thuc_te",
+        cot_ngay_du_kien: str = "so_ngay_giao_du_kien",
         cot_do_tre: str = "do_tre_ngay",
     ) -> None:
         if not danh_sach_bieu_do:
@@ -759,16 +761,16 @@ class BoVeBieuDo:
         dpi = int(tham_so.get("dpi", 150))  # type: ignore[arg-type]
         top_danh_muc = int(tham_so.get("top_danh_muc", 10))  # type: ignore[arg-type]
 
-        cot_phan_khuc = str(tham_so.get("cot_phan_khuc", "Customer Segment"))
-        cot_danh_muc = str(tham_so.get("cot_danh_muc", "Category Name"))
-        cot_doanh_thu = str(tham_so.get("cot_doanh_thu", "Sales"))
-        cot_van_chuyen = str(tham_so.get("cot_van_chuyen", "Shipping Mode"))
-        cot_ngay_dat = str(tham_so.get("cot_ngay_dat", "order date (DateOrders)"))
+        cot_phan_khuc = str(tham_so.get("cot_phan_khuc", "phan_khuc_khach_hang"))
+        cot_danh_muc = str(tham_so.get("cot_danh_muc", "ten_danh_muc"))
+        cot_doanh_thu = str(tham_so.get("cot_doanh_thu", "doanh_thu_thuc"))
+        cot_van_chuyen = str(tham_so.get("cot_van_chuyen", "hinh_thuc_giao_hang"))
+        cot_ngay_dat = str(tham_so.get("cot_ngay_dat", "ngay_dat_hang"))
         cot_ngay_thuc_te = str(
-            tham_so.get("cot_ngay_thuc_te", "Days for shipping (real)")
+            tham_so.get("cot_ngay_thuc_te", "so_ngay_giao_thuc_te")
         )
         cot_ngay_du_kien = str(
-            tham_so.get("cot_ngay_du_kien", "Days for shipment (scheduled)")
+            tham_so.get("cot_ngay_du_kien", "so_ngay_giao_du_kien")
         )
         cot_do_tre = str(tham_so.get("cot_do_tre", "do_tre_ngay"))
 
