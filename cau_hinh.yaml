@@ -22,3 +22,36 @@ nguon_du_lieu:
     kich_thuoc_trang: 100
     so_trang_toi_da: 50
     thoi_gian_cho: 30
+
+# Cau hinh khau lam sach va hop nhat du lieu (Nhiem vu 2)
+lam_sach:
+  don_hang:
+    doi_ten_cot:
+      Order Item Id: ma_dong_don_hang
+      Order Id: ma_don_hang
+      Customer Id: ma_khach_hang
+      order date (DateOrders): ngay_dat_hang
+      shipping date (DateOrders): ngay_giao_hang
+      Customer Segment: phan_khuc_khach_hang
+      Market: thi_truong
+      Order Region: khu_vuc_dat_hang
+      Order Country: quoc_gia_dat_hang
+      Order State: tinh_bang_dat_hang
+      Order City: thanh_pho_dat_hang
+      Customer Country: quoc_gia_khach_hang
+      Customer State: tinh_bang_dat_hang
+      Customer City: thanh_pho_dat_hang
+      Department Id: ma_bo_phan
+      Department Name: ten_bo_phan
+      Category Id: ma_danh_muc
+      Category Name: ten_danh_muc
+      Product Card Id: ma_san_pham
+      Product Name: ten_san_pham
+      Type: phuong_thuc_thanh_toan
+      Product Price: don_gia_san_pham
+      Order Item Quantity: so_luong_dat
+      Sales: doanh_thu_gop
+      Order Item Discount: tien_chiet_khau
+      Order Item Discount Rate: ty_le_chiet_khau
+      Order Item Total: doanh_thu_thuc
+      Order Profit Per Order: loi_nhuan_dong_don
