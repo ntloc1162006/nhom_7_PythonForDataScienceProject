@@ -11,14 +11,14 @@ thu_muc_ket_qua: ket_qua
 cot_bat_buoc: []
 
 nguon_du_lieu:
-  csv:
-    duong_dan: data/raw/du_lieu.csv
+  - ten: don hang
+    loai: csv
+    duong_dan: tests/du_lieu_mau/DataCoSupplyChainDataset.csv
     dau_phan_cach: ","
     ma_hoa: utf-8
-  json:
-    duong_dan: data/raw/du_lieu.json
-  api:
-    url: https://api.example.com/du-lieu
-    kich_thuoc_trang: 100
-    so_trang_toi_da: 50
-    thoi_gian_cho: 30
+  - ten: nhat ky truy cap
+    loai: csv
+    duong_dan: tests/du_lieu_mau/tokenized_access_logs.csv
+    dau_phan_cach: ","
+    ma_hoa: utf-8
+  
