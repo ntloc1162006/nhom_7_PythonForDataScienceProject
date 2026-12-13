@@ -1,17 +1,17 @@
-# Phan tich chuoi cung ung va nhat ky truy cap DataCo
+# Phân tích chuỗi cung ứng và nhật ký truy cập DataCo
 
-## Cau hoi phan tich
+## Câu hỏi phân tích
 
-## Nguon du lieu
+## Nguồn dữ liệu
 
-## Cach chay
+## Cách chạy
 
-## Cau truc thu muc
+## Cấu trúc thư mục
 
-## Danh sach lop
+## Danh sách lớp
 
-## Quyet dinh lam sach du lieu
+## Quyết định làm sạch dữ liệu
 
-## Ket qua chinh
+## Kết quả chính
 
-## Moi truong
+## Môi trường
