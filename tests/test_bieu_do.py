@@ -10,6 +10,7 @@ from chuoi_cung_ung.bieu_do import (
     BangRongError,
     BieuDoPhanBo,
     BieuDoSoSanhNhom,
+    BieuDoTuongQuan,
     BoVeBieuDo,
     CotToanThieuError,
     LoiCauHinhBieuDoError,
@@ -38,6 +39,14 @@ def df_mau_bieu_do() -> pd.DataFrame:
             "Water Sports",
             "Fishing",
         ],
+        "ten_san_pham": [
+            "Giay Cleats A",
+            "Can cau B",
+            "Giay Cleats C",
+            "Leu trai D",
+            "Ao phao E",
+            "Can cau B",
+        ],
         "doanh_thu_thuc": [
             1200000.0,
             850000.0,
@@ -64,6 +73,8 @@ def df_mau_bieu_do() -> pd.DataFrame:
             "2017-05-11",
             "2017-06-18",
         ],
+        "tong_luot_xem_sp": [24000, 18000, 15000, 12000, 21000, 18000],
+        "co_du_lieu_log": [True, True, True, True, True, True],
     })
 
 
@@ -71,13 +82,13 @@ def test_ve_bieu_do_truong_hop_thuong(
     df_mau_bieu_do: pd.DataFrame,
     tmp_path: Path,
 ) -> None:
-    """Kiem tra ve_bieu_do sinh du 4 tep PNG hop le va khong sua df goc."""
+    """Kiem tra ve_bieu_do sinh du 5 tep PNG hop le va khong sua df goc."""
     cot_ban_dau = list(df_mau_bieu_do.columns)
     ban_sao_goc = df_mau_bieu_do.copy()
 
     cac_tep = ve_bieu_do(df_mau_bieu_do, tmp_path)
 
-    assert len(cac_tep) == 4
+    assert len(cac_tep) == 5
     for tep in cac_tep:
         assert isinstance(tep, Path)
         assert tep.parent == tmp_path
@@ -152,6 +163,31 @@ def test_bieu_do_phan_bo_che_do_histogram(
     assert tep.stat().st_size > 0
 
 
+def test_bieu_do_tuong_quan_truong_hop_thuong(
+    df_mau_bieu_do: pd.DataFrame,
+    tmp_path: Path,
+) -> None:
+    """Kiem tra BieuDoTuongQuan ve bieu do phan tan va xuat PNG hop le."""
+    bieu_do = BieuDoTuongQuan(
+        cot_x="tong_luot_xem_sp",
+        cot_y="doanh_thu_thuc",
+        cot_nhom="ten_danh_muc",
+        tieu_de="Tuong quan luot xem va doanh thu",
+        nhan_truc_x="Tong luot xem (nghin luot)",
+        nhan_truc_y="Doanh thu (trieu USD)",
+        ten_tep="h_tuong_quan_mau",
+        cot_trung_gian="ten_san_pham",
+        cot_loc_co_log="co_du_lieu_log",
+        he_so_chia_x=1e3,
+        he_so_chia_y=1e6,
+    )
+    tep = bieu_do.ve(df_mau_bieu_do, tmp_path)
+
+    assert tep.exists()
+    assert tep.name == "h_tuong_quan_mau.png"
+    assert tep.stat().st_size > 0
+
+
 def test_bieu_do_co_so_dpi_khong_hop_le() -> None:
     """Kiem tra phat LoiCauHinhBieuDoError khi dpi nho hon 150."""
     with pytest.raises(LoiCauHinhBieuDoError):
@@ -171,7 +207,7 @@ def test_bo_ve_bieu_do_quan_he_chua_va_dac_biet() -> None:
     bo_ve_1 = BoVeBieuDo.mac_dinh()
     bo_ve_2 = BoVeBieuDo.mac_dinh()
 
-    assert len(bo_ve_1) == 4
+    assert len(bo_ve_1) == 5
     assert bo_ve_1[0] == bo_ve_2[0]
     assert "BoVeBieuDo" in repr(bo_ve_1)
 

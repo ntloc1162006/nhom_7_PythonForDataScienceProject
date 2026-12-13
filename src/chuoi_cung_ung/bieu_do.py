@@ -6,6 +6,7 @@ from pathlib import Path
 from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
+import numpy as np
 import pandas as pd
 
 try:
@@ -678,6 +679,199 @@ class BieuDoChuoiThoiGian(BieuDoCoSo):
         return self._luu_hinh(fig, thu_muc_ra)
 
 
+class BieuDoTuongQuan(BieuDoCoSo):
+    """Bieu do phan tan the hien tuong quan giua hai chi so theo nhom.
+
+    Tham so:
+        cot_x: ten cot chi so tren truc hoanh.
+        cot_y: ten cot chi so tren truc tung.
+        cot_nhom: ten cot dung de gom nhom (vi du danh muc san pham).
+        tieu_de: tieu de bieu do.
+        nhan_truc_x: nhan truc hoanh kem don vi.
+        nhan_truc_y: nhan truc tung kem don vi.
+        ten_tep: ten tep PNG dau ra.
+        cot_trung_gian: ten cot gom nhom trung gian de lay `max` cho `cot_x`
+            nham tranh nhan lap luot xem theo dong don hang, hoac None.
+        cot_loc_co_log: ten cot boolean loc cac dong co du lieu log, hoac None.
+        he_so_chia_x: he so quy doi don vi truc hoanh (duong).
+        he_so_chia_y: he so quy doi don vi truc tung (duong).
+        so_nhan_noi_bat: so diem noi bat duoc gan nhan ten tren bieu do.
+        dpi: do phan giai anh xuat ra, toi thieu 150.
+        kich_thuoc: cap chieu rong va chieu cao tinh bang inch.
+
+    Ngoai le:
+        LoiCauHinhBieuDoError: khi he so chia <= 0 hoac so nhan < 0.
+    """
+
+    def __init__(
+        self,
+        cot_x: str,
+        cot_y: str,
+        cot_nhom: str,
+        tieu_de: str,
+        nhan_truc_x: str,
+        nhan_truc_y: str,
+        ten_tep: str,
+        cot_trung_gian: str | None = None,
+        cot_loc_co_log: str | None = None,
+        he_so_chia_x: float = 1.0,
+        he_so_chia_y: float = 1.0,
+        so_nhan_noi_bat: int = 5,
+        dpi: int = 150,
+        kich_thuoc: tuple[float, float] = (10.0, 6.0),
+    ) -> None:
+        if he_so_chia_x <= 0 or he_so_chia_y <= 0:
+            raise LoiCauHinhBieuDoError("He so chia truc X va Y phai lon hon 0.")
+        if so_nhan_noi_bat < 0:
+            raise LoiCauHinhBieuDoError("So nhan noi bat khong duoc am.")
+
+        cot_bat_buoc = [cot_x, cot_y, cot_nhom]
+        if cot_trung_gian is not None:
+            cot_bat_buoc.append(cot_trung_gian)
+
+        super().__init__(
+            tieu_de=tieu_de,
+            nhan_truc_x=nhan_truc_x,
+            nhan_truc_y=nhan_truc_y,
+            ten_tep=ten_tep,
+            cot_bat_buoc=cot_bat_buoc,
+            dpi=dpi,
+            kich_thuoc=kich_thuoc,
+        )
+        self._cot_x = cot_x
+        self._cot_y = cot_y
+        self._cot_nhom = cot_nhom
+        self._cot_trung_gian = cot_trung_gian
+        self._cot_loc_co_log = cot_loc_co_log
+        self._he_so_chia_x = float(he_so_chia_x)
+        self._he_so_chia_y = float(he_so_chia_y)
+        self._so_nhan_noi_bat = int(so_nhan_noi_bat)
+
+    def ve(self, df: pd.DataFrame, thu_muc_ra: str | Path) -> Path:
+        """Tong hop theo nhom, ve bieu do phan tan kem duong xu huong va luu PNG.
+
+        Tham so:
+            df: bang du lieu da lam sach.
+            thu_muc_ra: thu muc dich de luu tep PNG.
+
+        Tra ve:
+            Duong dan Path toi tep PNG da tao.
+
+        Ngoai le:
+            BangRongError: khi bang du lieu rong.
+            ThieuCotError: khi thieu cot bat buoc.
+            CotToanThieuError: khi khong con du lieu so hop le de ve.
+        """
+        self.kiem_tra_du_lieu(df, self._cot_bat_buoc)
+
+        du_lieu = df
+        if (
+            self._cot_loc_co_log is not None
+            and self._cot_loc_co_log in df.columns
+        ):
+            co_log = df[self._cot_loc_co_log].fillna(False).astype(bool)
+            if bool(co_log.any()):
+                du_lieu = df.loc[co_log]
+
+        cot_x_so = pd.to_numeric(du_lieu[self._cot_x], errors="coerce")
+        cot_y_so = pd.to_numeric(du_lieu[self._cot_y], errors="coerce")
+        if cot_x_so.isna().all():
+            raise CotToanThieuError(
+                f"Cot '{self._cot_x}' khong co gia tri so hop le."
+            )
+        if cot_y_so.isna().all():
+            raise CotToanThieuError(
+                f"Cot '{self._cot_y}' khong co gia tri so hop le."
+            )
+
+        bang_tam = pd.DataFrame({
+            self._cot_nhom: du_lieu[self._cot_nhom],
+            self._cot_x: cot_x_so,
+            self._cot_y: cot_y_so,
+        })
+        if self._cot_trung_gian is not None:
+            bang_tam[self._cot_trung_gian] = du_lieu[self._cot_trung_gian]
+            bang_tam = bang_tam.dropna(
+                subset=[self._cot_nhom, self._cot_trung_gian, self._cot_x, self._cot_y]
+            )
+            if bang_tam.empty:
+                raise CotToanThieuError(
+                    "Khong con dong hop le de ve bieu do tuong quan."
+                )
+            bang_sp = bang_tam.groupby(
+                [self._cot_trung_gian, self._cot_nhom], as_index=False
+            ).agg(
+                gia_tri_x=(self._cot_x, "max"),
+                gia_tri_y=(self._cot_y, "sum"),
+            )
+            bang_nhom = bang_sp.groupby(self._cot_nhom, as_index=False).agg(
+                gia_tri_x=("gia_tri_x", "sum"),
+                gia_tri_y=("gia_tri_y", "sum"),
+            )
+        else:
+            bang_tam = bang_tam.dropna(subset=[self._cot_nhom, self._cot_x, self._cot_y])
+            if bang_tam.empty:
+                raise CotToanThieuError(
+                    "Khong con dong hop le de ve bieu do tuong quan."
+                )
+            bang_nhom = bang_tam.groupby(self._cot_nhom, as_index=False).agg(
+                gia_tri_x=(self._cot_x, "sum"),
+                gia_tri_y=(self._cot_y, "sum"),
+            )
+
+        x = bang_nhom["gia_tri_x"].to_numpy(dtype=float) / self._he_so_chia_x
+        y = bang_nhom["gia_tri_y"].to_numpy(dtype=float) / self._he_so_chia_y
+
+        fig, ax = self._tao_khung_hinh()
+        ax.scatter(
+            x,
+            y,
+            s=65,
+            color="#1f77b4",
+            edgecolors="white",
+            alpha=0.85,
+            label="Danh muc san pham",
+        )
+
+        if x.size >= 2 and float(np.std(x)) > 0 and float(np.std(y)) > 0:
+            he_so_r = float(np.corrcoef(x, y)[0, 1])
+            he_so_a, he_so_b = np.polyfit(x, y, 1)
+            x_min, x_max = float(x.min()), float(x.max())
+            x_line = np.linspace(x_min, x_max, 50)
+            ax.plot(
+                x_line,
+                he_so_a * x_line + he_so_b,
+                linestyle="--",
+                linewidth=1.5,
+                color="#d62728",
+                label=f"Duong xu huong (r = {he_so_r:.2f})",
+            )
+
+        if self._so_nhan_noi_bat > 0 and len(bang_nhom) > 0:
+            x_chuan = x / (float(x.max()) if float(x.max()) > 0 else 1.0)
+            y_chuan = y / (float(y.max()) if float(y.max()) > 0 else 1.0)
+            chi_so_noi_bat = np.argsort(-(x_chuan + y_chuan))[: self._so_nhan_noi_bat]
+            for idx in chi_so_noi_bat:
+                ten_nhom = str(bang_nhom.iloc[int(idx)][self._cot_nhom])
+                ax.annotate(
+                    ten_nhom,
+                    (float(x[int(idx)]), float(y[int(idx)])),
+                    textcoords="offset points",
+                    xytext=(5, 5),
+                    fontsize=8,
+                )
+
+        if float(x.min()) >= 0:
+            ax.set_xlim(left=0)
+        if float(y.min()) >= 0:
+            ax.set_ylim(bottom=0)
+
+        self._dinh_dang_truc(ax)
+        ax.grid(True, linestyle="--", alpha=0.4)
+        ax.legend(loc="best")
+        return self._luu_hinh(fig, thu_muc_ra)
+
+
 class BoVeBieuDo:
     """Lop dieu phoi ve tap hop cac bieu do theo quan he chua (composition).
 
@@ -773,6 +967,9 @@ class BoVeBieuDo:
             tham_so.get("cot_ngay_du_kien", "so_ngay_giao_du_kien")
         )
         cot_do_tre = str(tham_so.get("cot_do_tre", "do_tre_ngay"))
+        cot_luot_xem = str(tham_so.get("cot_luot_xem", "tong_luot_xem_sp"))
+        cot_san_pham = str(tham_so.get("cot_san_pham", "ten_san_pham"))
+        cot_co_log = str(tham_so.get("cot_co_log", "co_du_lieu_log"))
 
         danh_sach: list[BieuDoCoSo] = [
             BieuDoSoSanhNhom(
@@ -823,6 +1020,21 @@ class BoVeBieuDo:
                 he_so_chia=1e6,
                 cua_so_truot=3,
                 nhan_chu_giai="Doanh thu thang (trieu USD)",
+                dpi=dpi,
+            ),
+            BieuDoTuongQuan(
+                cot_x=cot_luot_xem,
+                cot_y=cot_doanh_thu,
+                cot_nhom=cot_danh_muc,
+                tieu_de="Tuong quan luot xem web va doanh thu theo danh muc",
+                nhan_truc_x="Tong luot xem web (nghin luot)",
+                nhan_truc_y="Tong doanh thu thuc (trieu USD)",
+                ten_tep="h5_tuong_quan_truy_cap_doanh_thu.png",
+                cot_trung_gian=cot_san_pham,
+                cot_loc_co_log=cot_co_log,
+                he_so_chia_x=1e3,
+                he_so_chia_y=1e6,
+                so_nhan_noi_bat=5,
                 dpi=dpi,
             ),
         ]
