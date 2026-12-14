@@ -13,12 +13,12 @@ cot_bat_buoc: []
 nguon_du_lieu:
   - ten: don hang
     loai: csv
-    duong_dan: tests/du_lieu_mau/DataCoSupplyChainDataset.csv
+    duong_dan: data/raw/DataCoSupplyChainDataset.csv
     dau_phan_cach: ","
     ma_hoa: utf-8
   - ten: nhat ky truy cap
     loai: csv
-    duong_dan: tests/du_lieu_mau/tokenized_access_logs.csv
+    duong_dan: data/raw/tokenized_access_logs.csv
     dau_phan_cach: ","
     ma_hoa: utf-8
   
