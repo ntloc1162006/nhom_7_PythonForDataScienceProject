@@ -145,3 +145,12 @@ def test_cau_hinh_lay_khoa_long():
 def test_cau_hinh_lay_thieu_khoa():
     with pytest.raises(LoiCauHinh):
         CauHinh({"seed": 7}).lay("khong_co")
+
+def test_cau_hinh_cac_nguon_thuong():
+    cau_hinh = CauHinh({"nguon_du_lieu": [{"ten": "a", "loai": "csv", "duong_dan": "a.csv"}]})
+    assert cau_hinh.cac_nguon[0]["duong_dan"] == "a.csv"
+
+
+def test_cau_hinh_cac_nguon_thieu_khoa():
+    with pytest.raises(LoiCauHinh):
+        CauHinh({"nguon_du_lieu": [{"ten": "a"}]}).cac_nguon

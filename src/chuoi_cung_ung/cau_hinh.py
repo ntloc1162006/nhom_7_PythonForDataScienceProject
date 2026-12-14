@@ -1,12 +1,12 @@
 """Doc va truy cap cau hinh cua du an tu tep YAML."""
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 from chuoi_cung_ung.lop_co_so import LoiDuAn
 
-from typing import Any
 
 class LoiCauHinh(LoiDuAn):
     """Lỗi khi đọc hoặc kiểm tra tệp cấu hình."""
@@ -52,12 +52,12 @@ class CauHinh:
         if du_lieu is None:
             raise LoiCauHinh(f"Tệp cấu hình rỗng: {duong_dan}")
         return cls(du_lieu)
-    
+
     def lay(self, khoa: str) -> Any:
         """Lấy một giá trị trong cấu hình theo khoá.
 
         Khoá lồng nhau viết cách nhau bằng dấu chấm, ví dụ "seed" hoặc
-        "nguon_du_lieu.csv.duong_dan".
+        "thu_muc_du_lieu_tho". Không đi qua được danh sách.
 
         Tham so:
             khoa: tên khoá cần lấy.
@@ -75,18 +75,9 @@ class CauHinh:
             gia_tri = gia_tri[phan]
         return gia_tri
 
-    def _lay_muc(self, ten: str) -> dict:
-        """Lấy một mục trong nguon_du_lieu, báo lỗi nếu thiếu."""
-        muc = self._du_lieu.get("nguon_du_lieu", {}).get(ten)
-        if muc is None:
-            raise LoiCauHinh(f"Thiếu mục nguon_du_lieu.{ten} trong cấu hình.")
-        return muc
-
     def _lay_thu_muc(self, khoa: str) -> Path:
         """Lấy một đường dẫn thư mục theo khoá, báo lỗi nếu thiếu."""
-        if khoa not in self._du_lieu:
-            raise LoiCauHinh(f"Thiếu khoá {khoa} trong cấu hình.")
-        return Path(self._du_lieu[khoa])
+        return Path(self.lay(khoa))
 
     @property
     def thu_muc_du_lieu_tho(self) -> Path:
@@ -99,16 +90,25 @@ class CauHinh:
         return self._lay_thu_muc("thu_muc_du_lieu_xu_ly")
 
     @property
-    def csv(self) -> dict:
-        """Tham số nguồn CSV (mục nguon_du_lieu.csv)."""
-        return self._lay_muc("csv")
+    def cac_nguon(self) -> list[dict]:
+        """Danh sách nguồn dữ liệu khai báo trong cau_hinh.yaml.
 
-    @property
-    def json(self) -> dict:
-        """Tham số nguồn JSON (mục nguon_du_lieu.json)."""
-        return self._lay_muc("json")
+        Mỗi nguồn là một từ điển có ba khoá bắt buộc ten, loai, duong_dan;
+        các khoá còn lại (dau_phan_cach, ma_hoa) là tham số đọc tệp.
 
-    @property
-    def api(self) -> dict:
-        """Tham số nguồn API phân trang (mục nguon_du_lieu.api)."""
-        return self._lay_muc("api")
+        Tra ve:
+            Danh sách các từ điển, theo thứ tự khai báo.
+
+        Ngoai le:
+            LoiCauHinh: khi thiếu mục, không phải danh sách hoặc thiếu khoá bắt buộc.
+        """
+        cac_nguon = self._du_lieu.get("nguon_du_lieu")
+        if not isinstance(cac_nguon, list) or not cac_nguon:
+            raise LoiCauHinh("nguon_du_lieu phải là một danh sách không rỗng.")
+        for nguon in cac_nguon:
+            if not isinstance(nguon, dict):
+                raise LoiCauHinh("Mỗi nguồn dữ liệu phải là một từ điển.")
+            thieu = [khoa for khoa in ("ten", "loai", "duong_dan") if khoa not in nguon]
+            if thieu:
+                raise LoiCauHinh(f"Nguồn {nguon.get('ten', '?')} thiếu khoá: {thieu}")
+        return cac_nguon
