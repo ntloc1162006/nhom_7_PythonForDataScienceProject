@@ -406,63 +406,52 @@ class TraLoiCauHoi:
             len(self.bang_chi_tiet),
         )
         return dict(self.ket_qua)
-def tong_hop(
-    df: pd.DataFrame,
-    theo: str | dict[str, Any] | None = None,
-) -> dict[str, pd.DataFrame]:
-    """Tong hop bang du lieu theo nhom chi dinh hoac sinh bo bang tong hop chuan."""
-    cau_hinh_tam: dict[str, Any] = {}
-    cot_nhom: str | None = None
+def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
+    """Tong hop du lieu theo danh sach cot `theo` va tra ve DataFrame."""
+    if not isinstance(theo, list) or not theo or not all(isinstance(c, str) and c.strip() for c in theo):
+        raise LoiDuAn("Tham so `theo` phai la danh sach ten cot khong rong (list[str]).")
 
-    if isinstance(theo, dict):
-        cau_hinh_tam = dict(theo)
-    elif isinstance(theo, str) and theo.strip():
-        cot_nhom = theo.strip()
-
-    bo = BoTongHop(cau_hinh_tam)
-    if cot_nhom is not None:
-        _kiem_tra_bang_va_cot(
-            df,
-            [
-                cot_nhom,
+    cot_nhom = [c.strip() for c in theo]
+    bo = BoTongHop()
+    can_co = list(
+        dict.fromkeys(
+            cot_nhom
+            + [
                 bo.cot["ma_don_hang"],
                 bo.cot["so_luong_dat"],
                 bo.cot["doanh_thu_thuc"],
                 bo.cot["loi_nhuan_dong_don"],
                 bo.cot["nguy_co_giao_tre"],
-            ],
+            ]
         )
-        lam_viec = df.copy()
-        lam_viec["_so_luong"] = _chuyen_so_an_toan(lam_viec[bo.cot["so_luong_dat"]])
-        lam_viec["_doanh_thu"] = _chuyen_so_an_toan(lam_viec[bo.cot["doanh_thu_thuc"]])
-        lam_viec["_loi_nhuan"] = _chuyen_so_an_toan(lam_viec[bo.cot["loi_nhuan_dong_don"]])
-        lam_viec["_giao_tre"] = (
-            _chuyen_so_an_toan(lam_viec[bo.cot["nguy_co_giao_tre"]]) > 0
-        ).astype(float)
+    )
+    _kiem_tra_bang_va_cot(df, can_co)
 
-        bang_nhom = (
-            lam_viec.groupby(cot_nhom, dropna=False, as_index=False)
-            .agg(
-                so_dong=("_doanh_thu", "count"),
-                so_don_hang=(bo.cot["ma_don_hang"], "nunique"),
-                tong_so_luong=("_so_luong", "sum"),
-                tong_doanh_thu=("_doanh_thu", "sum"),
-                tong_loi_nhuan=("_loi_nhuan", "sum"),
-                ty_le_giao_tre_pct=(
-                    "_giao_tre",
-                    lambda s: round(float(s.mean() * 100.0), 2),
-                ),
-            )
-            .sort_values("tong_doanh_thu", ascending=False)
-            .reset_index(drop=True)
+    lam_viec = df.copy()
+    lam_viec["_so_luong"] = _chuyen_so_an_toan(lam_viec[bo.cot["so_luong_dat"]])
+    lam_viec["_doanh_thu"] = _chuyen_so_an_toan(lam_viec[bo.cot["doanh_thu_thuc"]])
+    lam_viec["_loi_nhuan"] = _chuyen_so_an_toan(lam_viec[bo.cot["loi_nhuan_dong_don"]])
+    lam_viec["_giao_tre"] = (
+        _chuyen_so_an_toan(lam_viec[bo.cot["nguy_co_giao_tre"]]) > 0
+    ).astype(float)
+
+    bang = (
+        lam_viec.groupby(cot_nhom, dropna=False, as_index=False)
+        .agg(
+            so_dong=("_doanh_thu", "count"),
+            so_don_hang=(bo.cot["ma_don_hang"], "nunique"),
+            tong_so_luong=("_so_luong", "sum"),
+            tong_doanh_thu=("_doanh_thu", "sum"),
+            tong_loi_nhuan=("_loi_nhuan", "sum"),
+            ty_le_giao_tre_pct=(
+                "_giao_tre",
+                lambda s: round(float(s.mean() * 100.0), 2),
+            ),
         )
-        return {f"theo_{cot_nhom}": bang_nhom}
-
-    return {
-        "tong_hop_danh_muc": bo.bang_theo_danh_muc(df),
-        "tong_hop_hinh_thuc_giao": bo.bang_theo_hinh_thuc_giao(df),
-        "tong_hop_san_pham_web": bo.bang_san_pham_va_web(df),
-    }
+        .sort_values("tong_doanh_thu", ascending=False)
+        .reset_index(drop=True)
+    )
+    return bang
 
 
 def tra_loi_cau_hoi(
