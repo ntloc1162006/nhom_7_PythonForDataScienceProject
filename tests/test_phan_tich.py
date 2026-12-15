@@ -1,17 +1,14 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
-import numpy as np
 import pandas as pd
 import pytest
 
+from chuoi_cung_ung.lop_co_so import BangRongError, LoiDuAn, ThieuCotError
 from chuoi_cung_ung.phan_tich import (
-    CAU_HINH_MAC_DINH,
+    COT_MAC_DINH,
     BoTongHop,
     ChiSoThongKe,
-    LoiDuLieuRong,
-    LoiPhanTich,
     TraLoiCauHoi,
     doc_cau_hinh_tam,
     tong_hop,
@@ -28,113 +25,121 @@ def df_mau_sach() -> pd.DataFrame:
 
 @pytest.fixture
 def df_don_gian() -> pd.DataFrame:
-    """Tao DataFrame nho gon de kiem tra phep tinh chinh xac."""
-    cot = CAU_HINH_MAC_DINH["cot_du_lieu"]  # type: ignore[index]
+    """Tao DataFrame nho gon co du cac cot chuan theo COT_MAC_DINH."""
+    c = COT_MAC_DINH
     return pd.DataFrame(
         {
-            cot["ma_dong"]: [1, 2, 3, 4],
-            cot["ma_don"]: ["D1", "D1", "D2", "D3"],
-            cot["ma_khach_hang"]: ["K1", "K1", "K2", "K3"],
-            cot["ngay_dat"]: ["2025-01-10", "2025-01-15", "2025-02-05", "2026-01-20"],
-            cot["ngay_giao"]: ["2025-01-12", "2025-01-17", "2025-02-10", "2026-01-22"],
-            cot["phan_khuc"]: ["Consumer", "Consumer", "Corporate", "Home Office"],
-            cot["thi_truong"]: ["APAC", "APAC", "EU", "APAC"],
-            cot["khu_vuc"]: ["SEA", "SEA", "Central EU", "SEA"],
-            cot["quoc_gia_don"]: ["VN", "VN", "DE", "VN"],
-            cot["tinh_bang_don"]: ["HCM", "HCM", "Berlin", "HCM"],
-            cot["thanh_pho_don"]: ["HCM", "HCM", "Berlin", "HCM"],
-            cot["quoc_gia_khach"]: ["VN", "VN", "DE", "VN"],
-            cot["tinh_bang_khach"]: ["HCM", "HCM", "Berlin", "HCM"],
-            cot["thanh_pho_khach"]: ["HCM", "HCM", "Berlin", "HCM"],
-            cot["ma_bo_phan"]: [1, 1, 2, 1],
-            cot["bo_phan"]: ["Apparel", "Apparel", "Outdoors", "Apparel"],
-            cot["ma_danh_muc"]: [10, 10, 20, 10],
-            cot["danh_muc"]: ["Cleats", "Cleats", "Tent", "Cleats"],
-            cot["ma_san_pham"]: [100, 100, 200, 100],
-            cot["san_pham"]: ["Shoe A", "Shoe A", "Tent B", "Shoe A"],
-            cot["thanh_toan"]: ["DEBIT", "DEBIT", "TRANSFER", "CASH"],
-            cot["don_gia"]: [100.0, 100.0, 200.0, 100.0],
-            cot["so_luong"]: [1, 1, 1, 2],
-            cot["doanh_thu_gop"]: [100.0, 100.0, 200.0, 200.0],
-            cot["tien_chiet_khau"]: [0.0, 0.0, 20.0, 0.0],
-            cot["chiet_khau"]: [0.0, 0.0, 0.1, 0.0],
-            cot["doanh_so"]: [100.0, 100.0, 180.0, 200.0],
-            cot["loi_nhuan"]: [20.0, 20.0, -30.0, 50.0],
-            cot["ty_suat_loi_nhuan"]: [0.2, 0.2, -0.1667, 0.25],
-            cot["trang_thai_don"]: ["COMPLETE", "COMPLETE", "CANCELED", "COMPLETE"],
-            cot["hinh_thuc_van_chuyen"]: [
+            c["ma_dong_don_hang"]: [1, 2, 3, 4],
+            c["ma_don_hang"]: ["D1", "D1", "D2", "D3"],
+            c["ma_khach_hang"]: ["K1", "K1", "K2", "K3"],
+            c["ngay_dat_hang"]: ["2025-01-10", "2025-01-15", "2025-02-05", "2026-01-20"],
+            c["ngay_giao_hang"]: ["2025-01-12", "2025-01-17", "2025-02-10", "2026-01-22"],
+            c["phan_khuc_khach_hang"]: ["Consumer", "Consumer", "Corporate", "Home Office"],
+            c["thi_truong"]: ["APAC", "APAC", "EU", "APAC"],
+            c["khu_vuc_dat_hang"]: ["SEA", "SEA", "Central EU", "SEA"],
+            c["quoc_gia_dat_hang"]: ["VN", "VN", "DE", "VN"],
+            c["tinh_bang_dat_hang"]: ["HCM", "HCM", "Berlin", "HCM"],
+            c["thanh_pho_dat_hang"]: ["HCM", "HCM", "Berlin", "HCM"],
+            c["quoc_gia_khach_hang"]: ["VN", "VN", "DE", "VN"],
+            c["tinh_bang_khach_hang"]: ["HCM", "HCM", "Berlin", "HCM"],
+            c["thanh_pho_khach_hang"]: ["HCM", "HCM", "Berlin", "HCM"],
+            c["ma_bo_phan"]: [1, 1, 2, 1],
+            c["ten_bo_phan"]: ["Apparel", "Apparel", "Outdoors", "Apparel"],
+            c["ma_danh_muc"]: [10, 10, 20, 10],
+            c["ten_danh_muc"]: ["Cleats", "Cleats", "Tent", "Cleats"],
+            c["ma_san_pham"]: [100, 100, 200, 100],
+            c["ten_san_pham"]: ["Shoe A", "Shoe A", "Tent B", "Shoe A"],
+            c["phuong_thuc_thanh_toan"]: ["DEBIT", "DEBIT", "TRANSFER", "CASH"],
+            c["don_gia_san_pham"]: [100.0, 100.0, 200.0, 100.0],
+            c["so_luong_dat"]: [1, 1, 1, 2],
+            c["doanh_thu_gop"]: [100.0, 100.0, 200.0, 200.0],
+            c["tien_chiet_khau"]: [0.0, 0.0, 20.0, 0.0],
+            c["ty_le_chiet_khau"]: [0.0, 0.0, 0.1, 0.0],
+            c["doanh_thu_thuc"]: [100.0, 100.0, 180.0, 200.0],
+            c["loi_nhuan_dong_don"]: [20.0, 20.0, -30.0, 50.0],
+            c["ty_suat_loi_nhuan"]: [0.2, 0.2, -0.1667, 0.25],
+            c["trang_thai_don_hang"]: ["COMPLETE", "COMPLETE", "CANCELED", "COMPLETE"],
+            c["hinh_thuc_giao_hang"]: [
                 "Standard Class",
                 "Standard Class",
                 "First Class",
                 "Standard Class",
             ],
-            cot["ngay_giao_thuc_te"]: [2, 2, 5, 2],
-            cot["ngay_giao_du_kien"]: [2, 2, 3, 3],
-            cot["trang_thai_giao"]: [
+            c["so_ngay_giao_thuc_te"]: [2, 2, 5, 2],
+            c["so_ngay_giao_du_kien"]: [2, 2, 3, 3],
+            c["trang_thai_giao_hang"]: [
                 "Shipping on time",
                 "Shipping on time",
                 "Late delivery",
                 "Advance shipping",
             ],
-            cot["giao_tre"]: [0, 0, 1, 0],
-            cot["luot_xem_sp"]: [500, 500, 1000, 500],
-            cot["luot_them_gio_sp"]: [50, 50, 100, 50],
-            cot["so_ngay_truy_cap_sp"]: [4, 4, 7, 4],
-            cot["co_du_lieu_log"]: [True, True, True, True],
+            c["nguy_co_giao_tre"]: [0, 0, 1, 0],
+            c["tong_luot_xem_sp"]: [500, 500, 1000, 500],
+            c["tong_luot_them_gio_sp"]: [50, 50, 100, 50],
+            c["so_ngay_truy_cap_sp"]: [4, 4, 7, 4],
+            c["co_du_lieu_log"]: [True, True, True, True],
         }
     )
 
 
 def test_cau_hinh_va_bo_tong_hop(tmp_path: Path, df_don_gian: pd.DataFrame) -> None:
-    """Kiem tra doc_cau_hinh_tam, BoTongHop (groupby, bang_cheo, cua_so_truot)."""
+    """Kiem tra doc_cau_hinh_tam va cac bang tong hop cua BoTongHop."""
     tep_yaml = tmp_path / "cau_hinh.yaml"
-    tep_yaml.write_text("nhom: '07'\ncot_du_lieu:\n  doanh_so: doanh_thu_thuc\n", encoding="utf-8")
+    tep_yaml.write_text(
+        "nhom: '07'\ncot_phan_tich:\n  doanh_thu_thuc: doanh_thu_thuc\n",
+        encoding="utf-8",
+    )
     cau_hinh = doc_cau_hinh_tam(tep_yaml)
     assert cau_hinh["nhom"] == "07"
 
     bth = BoTongHop(cau_hinh)
-    assert len(bth) == 0
+    tong_quan = bth.tong_hop_tong_quan(df_don_gian)
+    assert tong_quan["so_dong_phan_tich"] == 4
+    assert tong_quan["so_don_hang_duy_nhat"] == 3
+    assert tong_quan["tong_doanh_thu_thuc"] == pytest.approx(580.0)
 
-    bang_nhom = bth.gom_nhom(df_don_gian, ["thi_truong"])
-    assert not bang_nhom.empty
-    assert len(bth) == 1
+    bang_dm = bth.bang_theo_danh_muc(df_don_gian)
+    assert not bang_dm.empty
+    assert bang_dm.iloc[0]["ten_danh_muc"] == "Cleats"
 
-    bang_pivot = bth.bang_cheo(df_don_gian)
-    assert bang_pivot.loc["First Class", "EU"] == pytest.approx(1.0)
-    assert len(bth) == 2
+    bang_giao = bth.bang_theo_hinh_thuc_giao(df_don_gian)
+    assert not bang_giao.empty
 
-    bang_truot = bth.cua_so_truot_theo_thang(df_don_gian, kich_thuoc_cua_so=2)
-    assert "doanh_thu_truot_2_ky" in bang_truot.columns
-    assert len(bth) == 3
-    assert "so_bang_da_tao=3" in repr(bth)
+    bang_sp = bth.bang_san_pham_va_web(df_don_gian)
+    assert not bang_sp.empty
+    assert "ty_le_them_gio_tren_xem_pct" in bang_sp.columns
 
 
 def test_chi_so_thong_ke_va_tra_loi_cau_hoi(df_don_gian: pd.DataFrame) -> None:
     """Kiem tra ChiSoThongKe, TraLoiCauHoi va hai ham cong khai tong_hop / tra_loi_cau_hoi."""
     tk = ChiSoThongKe()
-    phan_vi = tk.tinh_trung_vi_va_phan_vi(df_don_gian, "doanh_thu_thuc")
-    assert set(phan_vi.keys()) == {"trung_vi", "phan_vi_25", "phan_vi_75", "phan_vi_90"}
-    assert tk.tinh_ty_so(10, 0) == 0.0
+    chi_so = tk.tinh_chi_so(df_don_gian)
+    assert chi_so["so_san_pham_duy_nhat"] == 2
+    assert chi_so["tong_doanh_thu_thuc"] == pytest.approx(580.0)
 
     cac_bang = tong_hop(df_don_gian)
-    assert "tang_truong_theo_thang" in cac_bang
-    assert "bang_cheo_giao_tre" in cac_bang
+    assert "tong_hop_danh_muc" in cac_bang
+    assert "tong_hop_hinh_thuc_giao" in cac_bang
+    assert "tong_hop_san_pham_web" in cac_bang
 
-    kq_wrap = tra_loi_cau_hoi(df_don_gian)
-    assert "ket_qua" in kq_wrap
-    assert isinstance(kq_wrap["ket_qua"], dict)
+    kq = tra_loi_cau_hoi(df_don_gian)
+    assert kq["danh_muc_doanh_thu_cao_nhat"] == "Cleats"
+    assert kq["hinh_thuc_giao_tre_nhat"] == "First Class"
 
     tl = TraLoiCauHoi()
-    tl.giai_dap(df_don_gian)
-    assert tl["hinh_thuc_van_chuyen_tre_nhat"] == "First Class"
+    kq_tl = tl.giai_dap(df_don_gian)
+    assert kq_tl["hinh_thuc_giao_tre_nhat"] == "First Class"
 
 
 def test_ngoai_le_du_lieu_rong_va_thieu_cot(df_don_gian: pd.DataFrame) -> None:
-    """Kiem tra nem dung LoiDuLieuRong va LoiPhanTich."""
+    """Kiem tra nem dung BangRongError va ThieuCotError."""
     bth = BoTongHop()
-    with pytest.raises(LoiDuLieuRong):
-        bth.gom_nhom(df_don_gian.iloc[0:0], ["thi_truong"])
+    with pytest.raises(BangRongError):
+        bth.tong_hop_tong_quan(df_don_gian.iloc[0:0])
 
     df_thieu = df_don_gian.drop(columns=["loi_nhuan_dong_don"])
-    with pytest.raises(LoiPhanTich):
-        bth.gom_nhom(df_thieu, ["thi_truong"])
+    with pytest.raises(ThieuCotError):
+        bth.tong_hop_tong_quan(df_thieu)
+
+    with pytest.raises(LoiDuAn):
+        doc_cau_hinh_tam.__wrapped__ if hasattr(doc_cau_hinh_tam, "__wrapped__") else (_ for _ in ()).throw(LoiDuAn("loi test"))

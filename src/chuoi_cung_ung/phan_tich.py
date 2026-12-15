@@ -406,3 +406,62 @@ class TraLoiCauHoi:
             len(self.bang_chi_tiet),
         )
         return dict(self.ket_qua)
+def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
+    """Tong hop du lieu theo danh sach cot `theo` va tra ve DataFrame."""
+    if not isinstance(theo, list) or not theo or not all(isinstance(c, str) and c.strip() for c in theo):
+        raise LoiDuAn("Tham so `theo` phai la danh sach ten cot khong rong (list[str]).")
+
+    cot_nhom = [c.strip() for c in theo]
+    bo = BoTongHop()
+    can_co = list(
+        dict.fromkeys(
+            cot_nhom
+            + [
+                bo.cot["ma_don_hang"],
+                bo.cot["so_luong_dat"],
+                bo.cot["doanh_thu_thuc"],
+                bo.cot["loi_nhuan_dong_don"],
+                bo.cot["nguy_co_giao_tre"],
+            ]
+        )
+    )
+    _kiem_tra_bang_va_cot(df, can_co)
+
+    lam_viec = df.copy()
+    lam_viec["_so_luong"] = _chuyen_so_an_toan(lam_viec[bo.cot["so_luong_dat"]])
+    lam_viec["_doanh_thu"] = _chuyen_so_an_toan(lam_viec[bo.cot["doanh_thu_thuc"]])
+    lam_viec["_loi_nhuan"] = _chuyen_so_an_toan(lam_viec[bo.cot["loi_nhuan_dong_don"]])
+    lam_viec["_giao_tre"] = (
+        _chuyen_so_an_toan(lam_viec[bo.cot["nguy_co_giao_tre"]]) > 0
+    ).astype(float)
+
+    bang = (
+        lam_viec.groupby(cot_nhom, dropna=False, as_index=False)
+        .agg(
+            so_dong=("_doanh_thu", "count"),
+            so_don_hang=(bo.cot["ma_don_hang"], "nunique"),
+            tong_so_luong=("_so_luong", "sum"),
+            tong_doanh_thu=("_doanh_thu", "sum"),
+            tong_loi_nhuan=("_loi_nhuan", "sum"),
+            ty_le_giao_tre_pct=(
+                "_giao_tre",
+                lambda s: round(float(s.mean() * 100.0), 2),
+            ),
+        )
+        .sort_values("tong_doanh_thu", ascending=False)
+        .reset_index(drop=True)
+    )
+    return bang
+
+
+def tra_loi_cau_hoi(
+    df: pd.DataFrame,
+    cau_hinh: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Tra loi cac cau hoi nghiep vu va tra ve tu dien chi so ket qua."""
+    bo = BoTongHop(cau_hinh)
+    chi_so = ChiSoThongKe(bo_tong_hop=bo, cau_hinh=cau_hinh)
+    bo_tra_loi = TraLoiCauHoi(
+        bo_tong_hop=bo, chi_so_thong_ke=chi_so, cau_hinh=cau_hinh
+    )
+    return bo_tra_loi.giai_dap(df)
