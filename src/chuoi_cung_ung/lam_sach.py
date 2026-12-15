@@ -170,9 +170,7 @@ class ChuanHoaKieu:
 
         so = pd.to_numeric(ket_qua[cot], errors="coerce")
         if la_so_nguyen:
-            khong_nguyen = so.notna() & (
-                so.isin([float("inf"), float("-inf")]) | ((so % 1) != 0)
-            )
+            khong_nguyen = so.notna() & ((so % 1) != 0)
             if khong_nguyen.any():
                 so = so.mask(khong_nguyen)
 
@@ -302,24 +300,13 @@ class ChuanHoaDanhMuc:
         mau_sai = self.sua_truot_cot["mau_bang_sai"]
         mau_bang = self.sua_truot_cot["mau_ma_bang"]
         gia_tri_tp = self.sua_truot_cot["gia_tri_thanh_pho_thay_the"]
-        s_bang = (
-            ket_qua[cot_bang]
-            if _la_cot_chuoi(ket_qua[cot_bang])
-            else ket_qua[cot_bang].astype("str")
-        )
-        s_tp = (
-            ket_qua[cot_tp]
-            if _la_cot_chuoi(ket_qua[cot_tp])
-            else ket_qua[cot_tp].astype("str")
-        )
-        mat_na = s_bang.str.match(mau_sai, na=False) & s_tp.str.match(
-            mau_bang, na=False
+        for cot in (cot_bang, cot_tp):
+            if not _la_cot_chuoi(ket_qua[cot]):
+                ket_qua[cot] = ket_qua[cot].astype("string")
+        mat_na = ket_qua[cot_bang].str.match(mau_sai, na=False) & (
+            ket_qua[cot_tp].str.match(mau_bang, na=False)
         )
         if mat_na.any():
-            if not _la_cot_chuoi(ket_qua[cot_bang]):
-                ket_qua[cot_bang] = s_bang
-            if not _la_cot_chuoi(ket_qua[cot_tp]):
-                ket_qua[cot_tp] = s_tp
             ket_qua.loc[mat_na, cot_bang] = ket_qua.loc[mat_na, cot_tp]
             ket_qua.loc[mat_na, cot_tp] = gia_tri_tp
 
@@ -377,7 +364,7 @@ class ChuanHoaDanhMuc:
             s_truoc = (
                 truoc_chuoi[cot]
                 if cot in truoc_chuoi.columns
-                else bang[cot].astype("str")
+                else bang[cot].astype("string")
             )
             s_sau = ket_qua[cot]
             khac = s_truoc.notna() & s_sau.notna() & (s_truoc != s_sau)
@@ -461,6 +448,8 @@ class XuLyGiaTriThieu:
                 continue
             mat_na = ket_qua[cot].isna()
             if mat_na.any():
+                if not _la_cot_chuoi(ket_qua[cot]):
+                    ket_qua[cot] = ket_qua[cot].astype("string")
                 ket_qua.loc[mat_na, cot] = self.gia_tri_dien_chuoi
 
         for cot in self.cot_giu_thieu:
@@ -494,7 +483,28 @@ class HopNhatNguon:
 
         Tham so:
             cau_hinh_hop_nhat: mục cấu hình lam_sach.hop_nhat từ cau_hinh.yaml.
+
+        Ngoai le:
+            LoiCauHinh: khi cấu hình không phải từ điển hoặc thiếu khoá bắt buộc.
         """
+        if not isinstance(cau_hinh_hop_nhat, dict):
+            raise LoiCauHinh("Cấu hình hop_nhat phải là một từ điển (dict).")
+        khoa_bat_buoc = (
+            "cot_khoa_don_hang",
+            "cot_khoa_nhat_ky",
+            "cot_ma_san_pham",
+            "cot_duong_dan",
+            "cot_thoi_diem",
+            "doan_trang_san_pham",
+            "hau_to_them_gio",
+            "cot_tong_xem",
+            "cot_tong_them_gio",
+            "cot_so_ngay_truy_cap",
+            "cot_co_du_lieu_nhat_ky",
+        )
+        khoa_thieu = [k for k in khoa_bat_buoc if k not in cau_hinh_hop_nhat]
+        if khoa_thieu:
+            raise LoiCauHinh(f"Thiếu khoá cấu hình hop_nhat: {khoa_thieu}")
         self.cau_hinh = dict(cau_hinh_hop_nhat)
         self._thong_ke: dict[str, int] = {}
 
@@ -540,7 +550,7 @@ class HopNhatNguon:
             self.cau_hinh["cot_tong_xem"],
             self.cau_hinh["cot_tong_them_gio"],
             self.cau_hinh["cot_so_ngay_truy_cap"],
-            self.cau_hinh["cot_co_du_lieu_log"],
+            self.cau_hinh["cot_co_du_lieu_nhat_ky"],
         )
         cot_trung_ra = [c for c in cot_ra if c in don_hang.columns]
         if cot_trung_ra:
@@ -583,8 +593,6 @@ class HopNhatNguon:
                 }
             )
         )
-        if not bang_gom["_khoa_sp"].is_unique:
-            raise LoiDuAn("Khoá sản phẩm sau khi gom bảng nhật ký không duy nhất.")
         return bang_gom
 
     def _ghi_nhan_thong_ke(
@@ -595,10 +603,10 @@ class HopNhatNguon:
         so_dong_phai_goc: int,
     ) -> None:
         """Lưu và ghi nhật ký thống kê đối chiếu khoá 2 chiều sau hợp nhất."""
-        c_co_log = self.cau_hinh["cot_co_du_lieu_log"]
+        c_co_nhat_ky = self.cau_hinh["cot_co_du_lieu_nhat_ky"]
         tap_dh = set(dh["_khoa_sp"].dropna().unique())
         tap_nk = set(bang_gom["_khoa_sp"].dropna().unique())
-        so_dong_khop = int(ket_qua[c_co_log].sum())
+        so_dong_khop = int(ket_qua[c_co_nhat_ky].sum())
         self._thong_ke = {
             "so_dong_trai": len(dh),
             "so_dong_phai_truoc_gom": so_dong_phai_goc,
@@ -638,6 +646,7 @@ class HopNhatNguon:
         Ngoai le:
             BangRongError: khi một trong hai bảng đầu vào rỗng.
             ThieuCotError: khi thiếu cột khoá hoặc cột trích xuất bắt buộc.
+            LoiDuAn: khi bảng đơn hàng đã chứa sẵn cột kết quả hợp nhất.
         """
         self._kiem_tra_dau_vao(don_hang, nhat_ky_truy_cap)
 
@@ -665,17 +674,15 @@ class HopNhatNguon:
             validate="many_to_one",
             indicator=True,
         )
-        if len(ket_qua) != len(dh):
-            raise LoiDuAn("Phép hợp nhất làm thay đổi số dòng bảng đơn hàng.")
 
-        c_co_log = self.cau_hinh["cot_co_du_lieu_log"]
-        cot_so_log = (
+        c_co_nhat_ky = self.cau_hinh["cot_co_du_lieu_nhat_ky"]
+        cot_so_nhat_ky = (
             self.cau_hinh["cot_tong_xem"],
             self.cau_hinh["cot_tong_them_gio"],
             self.cau_hinh["cot_so_ngay_truy_cap"],
         )
-        ket_qua[c_co_log] = ket_qua["_merge"] == "both"
-        for cot_so in cot_so_log:
+        ket_qua[c_co_nhat_ky] = ket_qua["_merge"] == "both"
+        for cot_so in cot_so_nhat_ky:
             ket_qua[cot_so] = ket_qua[cot_so].fillna(0).astype("int64")
 
         self._ghi_nhan_thong_ke(dh, bang_gom, ket_qua, len(nhat_ky_truy_cap))
@@ -798,6 +805,7 @@ class BoLamSach:
 
         cot_hien_co = set(bang.columns)
         cot_dh = list(self.cau_hinh["don_hang"]["doi_ten_cot"].keys())
+        # Nhat ky can du ca cot_bo (ip) de khu trung 8 cot truoc khi xoa ip
         cot_nk = (
             list(self.cau_hinh["nhat_ky"]["doi_ten_cot"].keys())
             + list(self.cau_hinh["nhat_ky"].get("cot_bo", []))
@@ -897,11 +905,13 @@ class BoLamSach:
             kieu_sai, danh_muc_chuan_hoa.
 
         Ngoai le:
-            BangRongError: khi bảng truoc rỗng.
+            BangRongError: khi bảng truoc hoặc sau rỗng.
             ThieuCotError: khi bảng truoc hoặc sau thiếu cột tương ứng.
             LoiDuAn: khi nội dung bảng sau không khớp với kết quả làm sạch truoc.
         """
         self._nhan_dien_nguon(truoc)
+        if sau.empty:
+            raise BangRongError("Bảng dữ liệu 'sau' rỗng.")
         if truoc.equals(sau):
             return {
                 "gia_tri_thieu": 0,
@@ -910,12 +920,13 @@ class BoLamSach:
                 "danh_muc_chuan_hoa": 0,
             }
 
-        muc_log_cu = nhat_ky.level
+        bo_tam = BoLamSach(self.cau_hinh)
+        muc_nhat_ky_cu = nhat_ky.level
         try:
             nhat_ky.setLevel(logging.CRITICAL + 1)
-            ket_qua = self.lam_sach(truoc)
+            ket_qua = bo_tam.lam_sach(truoc)
         finally:
-            nhat_ky.setLevel(muc_log_cu)
+            nhat_ky.setLevel(muc_nhat_ky_cu)
 
         cot_thieu_sau = [c for c in ket_qua.columns if c not in sau.columns]
         if cot_thieu_sau:
@@ -925,7 +936,7 @@ class BoLamSach:
             raise LoiDuAn(
                 "Bảng 'sau' không khớp với kết quả làm sạch bảng 'truoc'."
             )
-        return self.thong_ke_gan_nhat
+        return bo_tam.thong_ke_gan_nhat
 
     def xu_ly_va_hop_nhat(
         self, df_don_hang: pd.DataFrame, df_nhat_ky: pd.DataFrame
@@ -938,6 +949,12 @@ class BoLamSach:
 
         Tra ve:
             Bảng sạch sau hợp nhất gồm 39 cột và giữ nguyên số dòng đơn hàng.
+
+        Ngoai le:
+            BangRongError: khi một trong hai bảng đầu vào rỗng.
+            ThieuCotError: khi thiếu cột bắt buộc ở một trong hai nguồn.
+            CotToanThieuError: khi có cột giữ lại chứa 100% giá trị thiếu.
+            LoiDuAn: khi bảng đơn hàng đã chứa sẵn cột kết quả hợp nhất.
         """
         don_hang_sach = self.lam_sach(df_don_hang)
         nhat_ky_sach = self.lam_sach(df_nhat_ky)
@@ -945,8 +962,8 @@ class BoLamSach:
 
     def __repr__(self) -> str:
         """Chuỗi mô tả tên các lớp thành phần của hai nguồn và hợp nhất."""
-        buoc_dh = [type(obj).__name__ for obj in self.bo_don_hang.values()]
-        buoc_nk = [type(obj).__name__ for obj in self.bo_nhat_ky.values()]
+        buoc_dh = [type(buoc).__name__ for buoc in self.bo_don_hang.values()]
+        buoc_nk = [type(buoc).__name__ for buoc in self.bo_nhat_ky.values()]
         return (
             f"BoLamSach(don_hang={buoc_dh}, nhat_ky={buoc_nk}, "
             f"hop_nhat={type(self.hop_nhat_nguon).__name__})"
@@ -1004,7 +1021,7 @@ def thong_ke_lam_sach(
         "kieu_sai" và "danh_muc_chuan_hoa".
 
     Ngoai le:
-        BangRongError: khi bảng truoc rỗng.
+        BangRongError: khi bảng truoc hoặc sau rỗng.
         ThieuCotError: khi bảng truoc hoặc sau thiếu cột tương ứng.
         LoiDuAn: khi nội dung bảng sau không khớp với kết quả làm sạch truoc.
     """

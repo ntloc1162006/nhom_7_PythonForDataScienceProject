@@ -204,4 +204,4 @@ lam_sach:
     cot_tong_xem: tong_luot_xem_sp
     cot_tong_them_gio: tong_luot_them_gio_sp
     cot_so_ngay_truy_cap: so_ngay_truy_cap_sp
-    cot_co_du_lieu_log: co_du_lieu_log
+    cot_co_du_lieu_nhat_ky: co_du_lieu_nhat_ky
