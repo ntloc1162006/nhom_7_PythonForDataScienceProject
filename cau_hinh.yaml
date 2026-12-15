@@ -1,4 +1,7 @@
 # Cau hinh chung cua du an
+nhom: "07"
+thanh_vien: ["24280037", "24280066", "24280017", "24280025"]
+cau_hoi: "Phan tich bien dong doanh thu, hieu qua van hanh chuoi cung ung va hanh vi truy cap web cua DataCo Global"
 seed: 20262
 
 thu_muc_du_lieu_tho: data/raw
