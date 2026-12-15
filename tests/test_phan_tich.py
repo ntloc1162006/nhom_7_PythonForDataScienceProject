@@ -117,10 +117,12 @@ def test_chi_so_thong_ke_va_tra_loi_cau_hoi(df_don_gian: pd.DataFrame) -> None:
     assert chi_so["so_san_pham_duy_nhat"] == 2
     assert chi_so["tong_doanh_thu_thuc"] == pytest.approx(580.0)
 
-    cac_bang = tong_hop(df_don_gian)
-    assert "tong_hop_danh_muc" in cac_bang
-    assert "tong_hop_hinh_thuc_giao" in cac_bang
-    assert "tong_hop_san_pham_web" in cac_bang
+    bang_th = tong_hop(df_don_gian, ["ten_danh_muc"])
+    assert isinstance(bang_th, pd.DataFrame)
+    assert not bang_th.empty
+    assert {"ten_danh_muc", "tong_doanh_thu", "tong_loi_nhuan"}.issubset(
+        bang_th.columns
+    )
 
     kq = tra_loi_cau_hoi(df_don_gian)
     assert kq["danh_muc_doanh_thu_cao_nhat"] == "Cleats"
