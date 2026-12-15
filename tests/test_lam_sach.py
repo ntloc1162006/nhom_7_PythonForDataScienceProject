@@ -15,6 +15,7 @@ from chuoi_cung_ung.lam_sach import (  # noqa: E402
     BoLamSach,
     ChuanHoaDanhMuc,
     CotToanThieuError,
+    HopNhatNguon,
     LoaiBanGhiTrung,
     lam_sach,
     thong_ke_lam_sach,
@@ -93,11 +94,16 @@ def test_lam_sach_thieu_cot_bat_buoc() -> None:
 
 
 def test_lam_sach_cot_toan_thieu() -> None:
-    """Ca biên 3: một cột giữ lại toàn giá trị thiếu phải phát sinh CotToanThieuError."""
+    """Ca biên 3: bất kỳ cột giữ lại nào (kể cả giu_thieu) toàn thiếu phải báo CotToanThieuError."""
     df_toan_thieu = _doc_don_hang_mau()
     df_toan_thieu["Sales"] = pd.NA
     with pytest.raises(CotToanThieuError):
         lam_sach(df_toan_thieu)
+
+    df_giu_thieu_toan_na = _doc_don_hang_mau()
+    df_giu_thieu_toan_na["shipping date (DateOrders)"] = pd.NA
+    with pytest.raises(CotToanThieuError):
+        lam_sach(df_giu_thieu_toan_na)
 
 
 def test_lam_sach_quy_tac_chuan_hoa_danh_muc() -> None:
@@ -239,14 +245,14 @@ def test_lam_sach_hop_nhat_nguon_khong_nhan_dong() -> None:
     assert "duong_dan" not in ket_qua.columns
 
     kq = ket_qua.set_index("ma_dong_don_hang")
-    # ID 101 & 108 khong co trong log
-    assert bool(kq.loc[101, "co_du_lieu_log"]) is False
+    # ID 101 & 108 khong co trong nhat ky
+    assert bool(kq.loc[101, "co_du_lieu_nhat_ky"]) is False
     assert kq.loc[101, "tong_luot_xem_sp"] == 0
-    assert bool(kq.loc[108, "co_du_lieu_log"]) is False
+    assert bool(kq.loc[108, "co_du_lieu_nhat_ky"]) is False
 
     # ID 102 & 107: Field & Stream Gun Safe -> 2 xem (ke ca dong khac IP), 1 them gio, 2 ngay
     for ma in (102, 107):
-        assert bool(kq.loc[ma, "co_du_lieu_log"]) is True
+        assert bool(kq.loc[ma, "co_du_lieu_nhat_ky"]) is True
         assert kq.loc[ma, "tong_luot_xem_sp"] == 2
         assert kq.loc[ma, "tong_luot_them_gio_sp"] == 1
         assert kq.loc[ma, "so_ngay_truy_cap_sp"] == 2
@@ -332,7 +338,7 @@ def test_lam_sach_ep_kieu_int32_float32_ve_64bit() -> None:
 def test_thong_ke_lam_sach_bang_sau_khong_khop(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Bảng 'sau' sai lược đồ, số dòng hoặc giá trị phải báo lỗi; gọi hợp lệ không lặp log."""
+    """Bảng 'sau' sai lược đồ, số dòng hoặc giá trị phải báo lỗi; gọi hợp lệ không lặp nhật ký."""
     df_tho = _doc_don_hang_mau()
     df_sach = lam_sach(df_tho)
 
@@ -340,6 +346,9 @@ def test_thong_ke_lam_sach_bang_sau_khong_khop(
         caplog.clear()
         _ = thong_ke_lam_sach(df_tho, df_sach)
     assert len(caplog.records) == 0
+
+    with pytest.raises(BangRongError):
+        thong_ke_lam_sach(df_tho, pd.DataFrame())
 
     with pytest.raises(ThieuCotError):
         thong_ke_lam_sach(df_tho, pd.DataFrame({"x": [1, 2, 3]}))
@@ -362,6 +371,10 @@ def test_lam_sach_ca_bien_lop_con() -> None:
         LoaiBanGhiTrung(["cot_khong_ton_tai"]).xu_ly(dh_tho)
 
     ch = CauHinh.tu_tep_yaml(TEP_CAU_HINH)
+    with pytest.raises(LoiCauHinh):
+        HopNhatNguon({})
+    with pytest.raises(LoiCauHinh):
+        HopNhatNguon({"cot_khoa_don_hang": "ten_san_pham"})
     with pytest.raises(LoiCauHinh):
         BoLamSach({})
     with pytest.raises(LoiCauHinh):
