@@ -428,12 +428,15 @@ class DieuPhoi4GiaiDoan:
         )
         noi_dung: dict[str, Any] = {
             "thoi_diem_cap_nhat": datetime.now(timezone.utc).isoformat(),
+            "nhom": self.cau_hinh.get("nhom"),
+            "thanh_vien": self.cau_hinh.get("thanh_vien"),
+            "cau_hoi": self.cau_hinh.get("cau_hoi"),
             "nguon_du_lieu": _chuan_hoa_gia_tri_json(self.cau_hinh.get("nguon_du_lieu")),
             "so_dong_tho": int(len(self.df_tho)),
             "so_dong_sach": int(len(self.df_sach)),
             "thong_ke_lam_sach": self.thong_ke_lam_sach,
             "ket_qua": self.ket_qua,
-            "bang": {k: self._tuong_doi(Path(v)) for k, v in self.cac_tep_bang.items()},
+            "bang": [self._tuong_doi(Path(v)) for v in self.cac_tep_bang.values()],
             "hinh": [self._tuong_doi(Path(p)) for p in hinh_hien_co],
             "seed": self.cau_hinh.get("seed"),
             "phien_ban_python": platform.python_version(),
