@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from chuoi_cung_ung.phan_tich import (
-    CAU_HINH_MAC_DINH,
+    COT_MAC_DINH,
     BoTongHop,
     ChiSoThongKe,
     LoiDuLieuRong,
@@ -29,7 +29,7 @@ def df_mau_sach() -> pd.DataFrame:
 @pytest.fixture
 def df_don_gian() -> pd.DataFrame:
     """Tao DataFrame nho gon de kiem tra phep tinh chinh xac."""
-    cot = CAU_HINH_MAC_DINH["cot_du_lieu"]  # type: ignore[index]
+    cot = COT_MAC_DINH["cot_du_lieu"]  # type: ignore[index]
     return pd.DataFrame(
         {
             cot["ma_dong"]: [1, 2, 3, 4],
