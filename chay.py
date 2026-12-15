@@ -427,7 +427,6 @@ class DieuPhoi4GiaiDoan:
             else sorted((self.thu_muc_ket_qua / TEN_THU_MUC_HINH).glob("*.png"))
         )
         noi_dung: dict[str, Any] = {
-            "thoi_diem_cap_nhat": datetime.now(timezone.utc).isoformat(),
             "nhom": self.cau_hinh.get("nhom"),
             "thanh_vien": self.cau_hinh.get("thanh_vien"),
             "cau_hoi": self.cau_hinh.get("cau_hoi"),
