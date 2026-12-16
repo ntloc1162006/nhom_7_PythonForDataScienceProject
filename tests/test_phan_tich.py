@@ -77,7 +77,7 @@ def df_don_gian() -> pd.DataFrame:
             c["tong_luot_xem_sp"]: [500, 500, 1000, 500],
             c["tong_luot_them_gio_sp"]: [50, 50, 100, 50],
             c["so_ngay_truy_cap_sp"]: [4, 4, 7, 4],
-            c["co_du_lieu_log"]: [True, True, True, True],
+            c["co_du_lieu_nhat_ky"]: [True, True, True, True],
         }
     )
 

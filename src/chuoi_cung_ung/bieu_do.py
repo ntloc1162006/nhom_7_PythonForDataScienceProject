@@ -969,7 +969,7 @@ class BoVeBieuDo:
         cot_do_tre = str(tham_so.get("cot_do_tre", "do_tre_ngay"))
         cot_luot_xem = str(tham_so.get("cot_luot_xem", "tong_luot_xem_sp"))
         cot_san_pham = str(tham_so.get("cot_san_pham", "ten_san_pham"))
-        cot_co_log = str(tham_so.get("cot_co_log", "co_du_lieu_log"))
+        cot_co_log = str(tham_so.get("cot_co_log", "co_du_lieu_nhat_ky"))
 
         danh_sach: list[BieuDoCoSo] = [
             BieuDoSoSanhNhom(

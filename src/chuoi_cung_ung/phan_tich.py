@@ -58,7 +58,7 @@ COT_MAC_DINH: dict[str, str] = {
     "tong_luot_xem_sp": "tong_luot_xem_sp",
     "tong_luot_them_gio_sp": "tong_luot_them_gio_sp",
     "so_ngay_truy_cap_sp": "so_ngay_truy_cap_sp",
-    "co_du_lieu_log": "co_du_lieu_log",
+    "co_du_lieu_nhat_ky": "co_du_lieu_nhat_ky",
 }
 
 

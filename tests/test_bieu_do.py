@@ -74,7 +74,7 @@ def df_mau_bieu_do() -> pd.DataFrame:
             "2017-06-18",
         ],
         "tong_luot_xem_sp": [24000, 18000, 15000, 12000, 21000, 18000],
-        "co_du_lieu_log": [True, True, True, True, True, True],
+        "co_du_lieu_nhat_ky": [True, True, True, True, True, True],
     })
 
 
@@ -177,7 +177,7 @@ def test_bieu_do_tuong_quan_truong_hop_thuong(
         nhan_truc_y="Doanh thu (trieu USD)",
         ten_tep="h_tuong_quan_mau",
         cot_trung_gian="ten_san_pham",
-        cot_loc_co_log="co_du_lieu_log",
+        cot_loc_co_log="co_du_lieu_nhat_ky",
         he_so_chia_x=1e3,
         he_so_chia_y=1e6,
     )
