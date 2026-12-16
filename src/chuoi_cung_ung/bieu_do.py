@@ -5,7 +5,9 @@ from pathlib import Path
 
 from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.colors import to_rgba
 from matplotlib.figure import Figure
+from matplotlib.patches import Patch
 import numpy as np
 import pandas as pd
 
@@ -47,6 +49,12 @@ class BieuDoCoSo(ABC):
     """
 
     DPI_TOI_THIEU: int = 150
+    MAU_CHINH: str = "#0F766E"
+    MAU_NOI_BAT: str = "#D97706"
+    MAU_NAVY: str = "#1E3A8A"
+    MAU_NHAN_MANH: str = "#BE123C"
+    MAU_LUOI: str = "#94A3B8"
+    MAU_NHOM_HOP: tuple[str, ...] = ("#E11D48", "#0284C7", "#D97706", "#0F766E")
 
     def __init__(
         self,
@@ -183,16 +191,34 @@ class BieuDoCoSo(ABC):
         ax = fig.add_subplot(1, 1, 1)
         return fig, ax
 
-    def _dinh_dang_truc(self, ax: Axes) -> None:
+    def _dinh_dang_truc(self, ax: Axes, truc_luoi: str = "y") -> None:
         """Ap dung tieu de, nhan truc va luoi nen chuan cho truc bieu do.
 
         Tham so:
             ax: doi tuong Axes can dinh dang.
+            truc_luoi: truc hien thi luoi ('y', 'x', hoac 'both').
         """
-        ax.set_title(self._tieu_de, fontsize=12, fontweight="bold", pad=12)
-        ax.set_xlabel(self._nhan_truc_x, fontsize=10)
-        ax.set_ylabel(self._nhan_truc_y, fontsize=10)
-        ax.grid(axis="y", linestyle="--", alpha=0.4)
+        ax.set_axisbelow(True)
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        ax.spines["left"].set_color("#CBD5E1")
+        ax.spines["bottom"].set_color("#CBD5E1")
+        ax.tick_params(colors="#334155")
+
+        ax.set_title(
+            self._tieu_de, fontsize=12.5, fontweight="bold", color="#0F172A", pad=12
+        )
+        ax.set_xlabel(self._nhan_truc_x, fontsize=10.5, color="#334155")
+        ax.set_ylabel(self._nhan_truc_y, fontsize=10.5, color="#334155")
+
+        if truc_luoi == "x":
+            ax.grid(axis="x", linestyle="--", color=self.MAU_LUOI, alpha=0.55)
+            ax.grid(axis="y", visible=False)
+        elif truc_luoi == "both":
+            ax.grid(True, linestyle="--", color=self.MAU_LUOI, alpha=0.45)
+        else:
+            ax.grid(axis="y", linestyle="--", color=self.MAU_LUOI, alpha=0.55)
+            ax.grid(axis="x", visible=False)
 
     def _luu_hinh(self, fig: Figure, thu_muc_ra: str | Path) -> Path:
         """Luu bieu do ra tep PNG va giai phong bo nho Figure.
@@ -337,49 +363,83 @@ class BieuDoSoSanhNhom(BieuDoCoSo):
         fig, ax = self._tao_khung_hinh()
         nhan = [str(x) for x in nhom.index]
         gia_tri = nhom.to_numpy(dtype=float)
+        gia_tri_lon_nhat = float(gia_tri.max())
+        mau_cot = [
+            self.MAU_NOI_BAT if float(v) == gia_tri_lon_nhat else self.MAU_CHINH
+            for v in gia_tri
+        ]
 
         if self._ngang:
             nhan_dao = nhan[::-1]
             gia_tri_dao = gia_tri[::-1]
+            mau_cot_dao = mau_cot[::-1]
             cac_cot = ax.barh(
-                nhan_dao, gia_tri_dao, color="#2b7bba", label=self._nhan_chu_giai
+                nhan_dao,
+                gia_tri_dao,
+                color=mau_cot_dao,
+                edgecolor="white",
+                linewidth=0.6,
             )
             if float(gia_tri_dao.min()) >= 0:
-                ax.set_xlim(left=0)
-            ax.grid(axis="x", linestyle="--", alpha=0.4)
-            ax.set_title(self._tieu_de, fontsize=12, fontweight="bold", pad=12)
-            ax.set_xlabel(self._nhan_truc_x, fontsize=10)
-            ax.set_ylabel(self._nhan_truc_y, fontsize=10)
-            for thanh in cac_cot:
+                ax.set_xlim(
+                    left=0,
+                    right=gia_tri_lon_nhat * 1.13 if gia_tri_lon_nhat > 0 else 1.0,
+                )
+            self._dinh_dang_truc(ax, truc_luoi="x")
+            for thanh, gt in zip(cac_cot, gia_tri_dao):
                 rong = thanh.get_width()
+                la_max = float(gt) == gia_tri_lon_nhat
                 ax.text(
                     rong,
                     thanh.get_y() + thanh.get_height() / 2,
                     f" {rong:,.2f}",
                     va="center",
                     ha="left",
-                    fontsize=8,
+                    fontsize=9 if la_max else 8.5,
+                    fontweight="bold" if la_max else "normal",
+                    color="#92400E" if la_max else "#334155",
                 )
         else:
             cac_cot = ax.bar(
-                nhan, gia_tri, color="#2b7bba", label=self._nhan_chu_giai
+                nhan,
+                gia_tri,
+                color=mau_cot,
+                edgecolor="white",
+                linewidth=0.6,
+                width=0.58,
             )
             if float(gia_tri.min()) >= 0:
-                ax.set_ylim(bottom=0)
-            self._dinh_dang_truc(ax)
+                ax.set_ylim(
+                    bottom=0,
+                    top=gia_tri_lon_nhat * 1.13 if gia_tri_lon_nhat > 0 else 1.0,
+                )
+            self._dinh_dang_truc(ax, truc_luoi="y")
             ax.tick_params(axis="x", rotation=15)
-            for thanh in cac_cot:
+            for thanh, gt in zip(cac_cot, gia_tri):
                 cao = thanh.get_height()
+                la_max = float(gt) == gia_tri_lon_nhat
                 ax.text(
                     thanh.get_x() + thanh.get_width() / 2,
                     cao,
                     f"{cao:,.2f}",
                     va="bottom",
                     ha="center",
-                    fontsize=8,
+                    fontsize=9.5 if la_max else 9,
+                    fontweight="bold" if la_max else "normal",
+                    color="#92400E" if la_max else "#334155",
                 )
 
-        ax.legend(loc="best")
+        chu_giai = [
+            Patch(facecolor=self.MAU_NOI_BAT, label="Gia tri cao nhat"),
+            Patch(facecolor=self.MAU_CHINH, label=self._nhan_chu_giai),
+        ]
+        ax.legend(
+            handles=chu_giai,
+            loc="best",
+            frameon=True,
+            facecolor="white",
+            edgecolor="#E2E8F0",
+        )
         return self._luu_hinh(fig, thu_muc_ra)
 
 
@@ -481,24 +541,36 @@ class BieuDoPhanBo(BieuDoCoSo):
                 bang_tam.loc[chuoi_nhom == ten, self._cot_gia_tri].to_numpy(dtype=float)
                 for ten in cac_nhom
             ]
-            ax.boxplot(
+            bp = ax.boxplot(
                 du_lieu_hop,
                 tick_labels=cac_nhom,
                 showmeans=True,
                 patch_artist=True,
-                boxprops={"facecolor": "#a6cee3", "color": "#1f78b4"},
-                medianprops={"color": "#d62728", "linewidth": 1.5},
+                medianprops={"color": self.MAU_NHAN_MANH, "linewidth": 2.0},
+                meanprops={
+                    "marker": "^",
+                    "markerfacecolor": self.MAU_NAVY,
+                    "markeredgecolor": "white",
+                    "markersize": 7.5,
+                },
+                whiskerprops={"color": "#475569", "linewidth": 1.2},
+                capprops={"color": "#475569", "linewidth": 1.2},
             )
-            ax.plot([], [], color="#d62728", linewidth=1.5, label="Trung vi")
+            for idx, hop in enumerate(bp["boxes"]):
+                mau = self.MAU_NHOM_HOP[idx % len(self.MAU_NHOM_HOP)]
+                hop.set_facecolor(to_rgba(mau, 0.35))
+                hop.set_edgecolor(mau)
+                hop.set_linewidth(1.5)
+            ax.plot([], [], color=self.MAU_NHAN_MANH, linewidth=2.0, label="Trung vi")
             ax.plot(
-                [], [], marker="^", linestyle="None", color="#2ca02c", label="Trung binh"
+                [], [], marker="^", linestyle="None", color=self.MAU_NAVY, label="Trung binh"
             )
             if self._moc_tham_chieu is not None:
                 ax.axhline(
                     self._moc_tham_chieu,
-                    color="#333333",
+                    color="#334155",
                     linestyle="--",
-                    linewidth=1.0,
+                    linewidth=1.1,
                     label=self._nhan_moc,
                 )
             ax.tick_params(axis="x", rotation=15)
@@ -507,30 +579,30 @@ class BieuDoPhanBo(BieuDoCoSo):
             ax.hist(
                 gia_tri,
                 bins=self._so_khoang,
-                color="#4c92c3",
+                color=self.MAU_CHINH,
                 edgecolor="white",
                 alpha=0.85,
                 label="Tan suat",
             )
             ax.axvline(
                 float(gia_tri.mean()),
-                color="#d62728",
+                color=self.MAU_NOI_BAT,
                 linestyle="--",
-                linewidth=1.5,
+                linewidth=1.6,
                 label=f"Trung binh ({gia_tri.mean():.2f})",
             )
             trung_vi = float(pd.Series(gia_tri).median())
             ax.axvline(
                 trung_vi,
-                color="#2ca02c",
+                color=self.MAU_NHAN_MANH,
                 linestyle="-.",
-                linewidth=1.5,
+                linewidth=1.6,
                 label=f"Trung vi ({trung_vi:.2f})",
             )
             ax.set_ylim(bottom=0)
 
-        self._dinh_dang_truc(ax)
-        ax.legend(loc="best")
+        self._dinh_dang_truc(ax, truc_luoi="y")
+        ax.legend(loc="best", frameon=True, facecolor="white", edgecolor="#E2E8F0")
         return self._luu_hinh(fig, thu_muc_ra)
 
 
@@ -650,14 +722,27 @@ class BieuDoChuoiThoiGian(BieuDoCoSo):
         )
 
         fig, ax = self._tao_khung_hinh()
+        y_gia_tri = chuoi.to_numpy(dtype=float)
         ax.plot(
             chuoi.index,
-            chuoi.to_numpy(dtype=float),
+            y_gia_tri,
             marker="o",
-            linewidth=2.0,
-            color="#1f77b4",
+            markersize=6.0,
+            markerfacecolor=self.MAU_NAVY,
+            markeredgecolor="white",
+            markeredgewidth=0.9,
+            linewidth=2.2,
+            color=self.MAU_NAVY,
             label=self._nhan_chu_giai,
         )
+        if float(chuoi.min()) >= 0:
+            ax.fill_between(
+                chuoi.index,
+                0,
+                y_gia_tri,
+                color=self.MAU_NAVY,
+                alpha=0.08,
+            )
 
         if len(chuoi) >= self._cua_so_truot:
             trung_binh_truot = chuoi.rolling(window=self._cua_so_truot).mean()
@@ -665,17 +750,17 @@ class BieuDoChuoiThoiGian(BieuDoCoSo):
                 trung_binh_truot.index,
                 trung_binh_truot.to_numpy(dtype=float),
                 linestyle="--",
-                linewidth=1.5,
-                color="#ff7f0e",
+                linewidth=2.0,
+                color=self.MAU_NOI_BAT,
                 label=f"Trung binh truot {self._cua_so_truot} ky",
             )
 
         if float(chuoi.min()) >= 0:
             ax.set_ylim(bottom=0)
 
-        self._dinh_dang_truc(ax)
+        self._dinh_dang_truc(ax, truc_luoi="y")
         ax.tick_params(axis="x", rotation=30)
-        ax.legend(loc="best")
+        ax.legend(loc="best", frameon=True, facecolor="white", edgecolor="#E2E8F0")
         return self._luu_hinh(fig, thu_muc_ra)
 
 
@@ -823,13 +908,20 @@ class BieuDoTuongQuan(BieuDoCoSo):
         y = bang_nhom["gia_tri_y"].to_numpy(dtype=float) / self._he_so_chia_y
 
         fig, ax = self._tao_khung_hinh()
+        y_max = float(y.max()) if y.size > 0 else 0.0
+        mau_diem = [
+            self.MAU_NOI_BAT if float(v) == y_max else self.MAU_CHINH for v in y
+        ]
+        kich_thuoc_diem = [100 if float(v) == y_max else 75 for v in y]
         ax.scatter(
             x,
             y,
-            s=65,
-            color="#1f77b4",
+            s=kich_thuoc_diem,
+            color=mau_diem,
             edgecolors="white",
-            alpha=0.85,
+            linewidths=0.9,
+            alpha=0.9,
+            zorder=3,
             label="Danh muc san pham",
         )
 
@@ -842,8 +934,8 @@ class BieuDoTuongQuan(BieuDoCoSo):
                 x_line,
                 he_so_a * x_line + he_so_b,
                 linestyle="--",
-                linewidth=1.5,
-                color="#d62728",
+                linewidth=2.0,
+                color=self.MAU_NHAN_MANH,
                 label=f"Duong xu huong (r = {he_so_r:.2f})",
             )
 
@@ -858,7 +950,8 @@ class BieuDoTuongQuan(BieuDoCoSo):
                     (float(x[int(idx)]), float(y[int(idx)])),
                     textcoords="offset points",
                     xytext=(5, 5),
-                    fontsize=8,
+                    fontsize=8.5,
+                    color="#0F172A",
                 )
 
         if float(x.min()) >= 0:
@@ -866,9 +959,8 @@ class BieuDoTuongQuan(BieuDoCoSo):
         if float(y.min()) >= 0:
             ax.set_ylim(bottom=0)
 
-        self._dinh_dang_truc(ax)
-        ax.grid(True, linestyle="--", alpha=0.4)
-        ax.legend(loc="best")
+        self._dinh_dang_truc(ax, truc_luoi="both")
+        ax.legend(loc="best", frameon=True, facecolor="white", edgecolor="#E2E8F0")
         return self._luu_hinh(fig, thu_muc_ra)
 
 
