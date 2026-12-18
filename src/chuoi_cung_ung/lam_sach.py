@@ -8,22 +8,14 @@ from pathlib import Path
 import pandas as pd
 
 from chuoi_cung_ung.cau_hinh import CauHinh, LoiCauHinh
-from chuoi_cung_ung.lop_co_so import BangRongError, LoiDuAn, ThieuCotError
+from chuoi_cung_ung.lop_co_so import (
+    BangRongError,
+    CotToanThieuError,
+    LoiDuAn,
+    ThieuCotError,
+)
 
 nhat_ky = logging.getLogger(__name__)
-
-
-class CotToanThieuError(LoiDuAn):
-    """Một hoặc nhiều cột giữ lại chứa hoàn toàn giá trị thiếu."""
-
-    def __init__(self, cot_toan_thieu: list[str]) -> None:
-        """Tạo ngoại lệ kèm danh sách cột toàn giá trị thiếu.
-
-        Tham so:
-            cot_toan_thieu: danh sách tên các cột có 100% giá trị thiếu.
-        """
-        self.cot_toan_thieu = list(cot_toan_thieu)
-        super().__init__(f"Cột toàn giá trị thiếu: {self.cot_toan_thieu}")
 
 
 def _la_cot_chuoi(cot: pd.Series) -> bool:

@@ -1,12 +1,15 @@
 """Kiem thu don vi va ca bien cho mo-dun ve bieu do."""
 
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from chuoi_cung_ung.bieu_do import (
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from chuoi_cung_ung.bieu_do import (  # noqa: E402
     BangRongError,
     BieuDoPhanBo,
     BieuDoSoSanhNhom,

@@ -12,7 +12,12 @@ import numpy as np
 import pandas as pd
 
 try:
-    from .lop_co_so import BangRongError, LoiDuAn, ThieuCotError
+    from .lop_co_so import (
+        BangRongError,
+        CotToanThieuError,
+        LoiDuAn,
+        ThieuCotError,
+    )
 except ImportError:
     class LoiDuAn(Exception):
         """Ngoai le co so chung cua du an khi lop_co_so chua duoc hop nhat."""
@@ -23,9 +28,8 @@ except ImportError:
     class ThieuCotError(LoiDuAn):
         """Phat ra khi bang du lieu thieu mot hoac nhieu cot bat buoc."""
 
-
-class CotToanThieuError(LoiDuAn):
-    """Phat ra khi mot cot bat buoc chi chua toan gia tri thieu (NaN)."""
+    class CotToanThieuError(LoiDuAn):
+        """Phat ra khi mot cot bat buoc chi chua toan gia tri thieu (NaN)."""
 
 
 class LoiCauHinhBieuDoError(LoiDuAn):

@@ -26,6 +26,23 @@ class BangRongError(LoiDuAn):
     """Bảng dữ liệu không có dòng nào."""
 
 
+class CotToanThieuError(LoiDuAn):
+    """Một hoặc nhiều cột giữ lại hoặc cột bắt buộc chứa hoàn toàn giá trị thiếu."""
+
+    def __init__(self, thong_tin: list[str] | str) -> None:
+        """Tạo ngoại lệ kèm danh sách cột hoặc thông báo lỗi chi tiết.
+
+        Tham so:
+            thong_tin: danh sách tên cột toàn giá trị thiếu hoặc chuỗi thông báo.
+        """
+        if isinstance(thong_tin, list):
+            self.cot_toan_thieu = list(thong_tin)
+            super().__init__(f"Cột toàn giá trị thiếu: {self.cot_toan_thieu}")
+        else:
+            self.cot_toan_thieu = []
+            super().__init__(str(thong_tin))
+
+
 class NguonLoiError(LoiDuAn):
     """Nguồn dữ liệu không đọc được (không có tệp, API lỗi, sai định dạng)."""
 

@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 import pandas as pd
 import pytest
 
-from chuoi_cung_ung.lop_co_so import BangRongError, LoiDuAn, ThieuCotError
-from chuoi_cung_ung.phan_tich import (
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from chuoi_cung_ung.lop_co_so import BangRongError, LoiDuAn, ThieuCotError  # noqa: E402
+from chuoi_cung_ung.phan_tich import (  # noqa: E402
     COT_MAC_DINH,
     BoTongHop,
     ChiSoThongKe,
@@ -133,8 +136,10 @@ def test_chi_so_thong_ke_va_tra_loi_cau_hoi(df_don_gian: pd.DataFrame) -> None:
     assert kq_tl["hinh_thuc_giao_tre_nhat"] == "First Class"
 
 
-def test_ngoai_le_du_lieu_rong_va_thieu_cot(df_don_gian: pd.DataFrame) -> None:
-    """Kiem tra nem dung BangRongError va ThieuCotError."""
+def test_ngoai_le_du_lieu_rong_va_thieu_cot(
+    tmp_path: Path, df_don_gian: pd.DataFrame
+) -> None:
+    """Kiem tra nem dung BangRongError, ThieuCotError va LoiDuAn."""
     bth = BoTongHop()
     with pytest.raises(BangRongError):
         bth.tong_hop_tong_quan(df_don_gian.iloc[0:0])
@@ -143,5 +148,57 @@ def test_ngoai_le_du_lieu_rong_va_thieu_cot(df_don_gian: pd.DataFrame) -> None:
     with pytest.raises(ThieuCotError):
         bth.tong_hop_tong_quan(df_thieu)
 
+    tep_sai = tmp_path / "cau_hinh_sai.yaml"
+    tep_sai.write_text("- khong_phai_dict\n", encoding="utf-8")
     with pytest.raises(LoiDuAn):
-        doc_cau_hinh_tam.__wrapped__ if hasattr(doc_cau_hinh_tam, "__wrapped__") else (_ for _ in ()).throw(LoiDuAn("loi test"))
+        doc_cau_hinh_tam(tep_sai)
+
+
+def test_tong_hop_truong_hop_thuong(df_don_gian: pd.DataFrame) -> None:
+    """Kiem tra ham cong khai tong_hop tra ve dung cac cot thong ke theo nhom."""
+    bang_th = tong_hop(df_don_gian, ["ten_danh_muc"])
+    assert isinstance(bang_th, pd.DataFrame)
+    assert not bang_th.empty
+    assert {"ten_danh_muc", "tong_doanh_thu", "tong_loi_nhuan"}.issubset(
+        bang_th.columns
+    )
+
+
+def test_tong_hop_bang_rong(df_don_gian: pd.DataFrame) -> None:
+    """Kiem tra tong_hop nem BangRongError khi DataFrame dau vao rong."""
+    with pytest.raises(BangRongError):
+        tong_hop(df_don_gian.iloc[0:0], ["ten_danh_muc"])
+
+
+def test_tong_hop_thieu_cot_bat_buoc(df_don_gian: pd.DataFrame) -> None:
+    """Kiem tra tong_hop nem ThieuCotError khi thieu cot nhom hoac cot chi so."""
+    df_thieu = df_don_gian.drop(columns=["ten_danh_muc"])
+    with pytest.raises(ThieuCotError):
+        tong_hop(df_thieu, ["ten_danh_muc"])
+
+
+def test_tong_hop_tham_so_theo_rong(df_don_gian: pd.DataFrame) -> None:
+    """Kiem tra tong_hop nem LoiDuAn khi danh sach cot nhom `theo` rong."""
+    with pytest.raises(LoiDuAn):
+        tong_hop(df_don_gian, [])
+
+
+def test_tra_loi_cau_hoi_truong_hop_thuong(df_don_gian: pd.DataFrame) -> None:
+    """Kiem tra ham cong khai tra_loi_cau_hoi tra ve du chi so chinh."""
+    kq = tra_loi_cau_hoi(df_don_gian)
+    assert isinstance(kq, dict)
+    assert kq["danh_muc_doanh_thu_cao_nhat"] == "Cleats"
+    assert kq["hinh_thuc_giao_tre_nhat"] == "First Class"
+
+
+def test_tra_loi_cau_hoi_bang_rong(df_don_gian: pd.DataFrame) -> None:
+    """Kiem tra tra_loi_cau_hoi nem BangRongError khi DataFrame rong."""
+    with pytest.raises(BangRongError):
+        tra_loi_cau_hoi(df_don_gian.iloc[0:0])
+
+
+def test_tra_loi_cau_hoi_thieu_cot_bat_buoc(df_don_gian: pd.DataFrame) -> None:
+    """Kiem tra tra_loi_cau_hoi nem ThieuCotError khi thieu cot bat buoc."""
+    df_thieu = df_don_gian.drop(columns=["doanh_thu_thuc"])
+    with pytest.raises(ThieuCotError):
+        tra_loi_cau_hoi(df_thieu)
