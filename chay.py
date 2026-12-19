@@ -99,7 +99,14 @@ class DinhDangGonGang(logging.Formatter):
     """Dinh dang log gon cho stderr, giu traceback day du o tep log."""
 
     def format(self, record: logging.LogRecord) -> str:
-        """Dinh dang ban ghi log khong kem traceback."""
+        """Dinh dang ban ghi log khong kem traceback.
+
+        Tham so:
+            record: ban ghi log can dinh dang.
+
+        Tra ve:
+            Chuoi log da dinh dang gon de in ra stderr.
+        """
         ban_sao = copy.copy(record)
         ban_sao.exc_info = None
         ban_sao.exc_text = None
@@ -123,13 +130,24 @@ class GhiTomTat:
         self._logger = logger or logging.getLogger("dieu_phoi_4_giai_doan")
 
     def chuan_bi_thu_muc(self) -> None:
-        """Tao ket_qua/, ket_qua/bang/ va ket_qua/hinh/ neu chua ton tai."""
+        """Tao ket_qua/, ket_qua/bang/ va ket_qua/hinh/ neu chua ton tai.
+
+        Tra ve:
+            Khong tra ve gia tri.
+        """
         self.thu_muc_ket_qua.mkdir(parents=True, exist_ok=True)
         self.thu_muc_bang.mkdir(parents=True, exist_ok=True)
         self.thu_muc_hinh.mkdir(parents=True, exist_ok=True)
 
     def ghi_bang_csv(self, cac_bang: dict[str, pd.DataFrame]) -> dict[str, Path]:
-        """Xuat tung bang tong hop ra ket_qua/bang/<ten_bang>.csv."""
+        """Xuat tung bang tong hop ra ket_qua/bang/<ten_bang>.csv.
+
+        Tham so:
+            cac_bang: tu dien anh xa ten bang sang DataFrame ket qua.
+
+        Tra ve:
+            Tu dien anh xa ten bang sang duong dan tep CSV da ghi.
+        """
         self.chuan_bi_thu_muc()
         tep_da_ghi: dict[str, Path] = {}
         for ten_bang, bang in cac_bang.items():
@@ -143,7 +161,14 @@ class GhiTomTat:
         return tep_da_ghi
 
     def ghi_tom_tat_json(self, noi_dung: dict[str, Any]) -> Path:
-        """Ghi ket_qua/tom_tat.json (UTF-8)."""
+        """Ghi ket_qua/tom_tat.json (UTF-8).
+
+        Tham so:
+            noi_dung: tu dien ket qua tong hop dung khuon Mục 5.4.
+
+        Tra ve:
+            Duong dan tep JSON da ghi.
+        """
         self.chuan_bi_thu_muc()
         payload = _chuan_hoa_gia_tri_json(noi_dung)
         with self.duong_dan_json.open(mode="w", encoding="utf-8") as f:
@@ -201,14 +226,26 @@ class DieuPhoi4GiaiDoan:
         return logger
 
     def dong_logger(self) -> None:
-        """Dong cac handler de giai phong tep log."""
+        """Dong cac handler de giai phong tep log.
+
+        Tra ve:
+            Khong tra ve gia tri.
+        """
         for handler in list(self.logger.handlers):
             handler.flush()
             handler.close()
             self.logger.removeHandler(handler)
 
     def tai_cau_hinh(self) -> dict[str, Any]:
-        """Tai cau hinh tu tep YAML."""
+        """Tai cau hinh tu tep YAML.
+
+        Tra ve:
+            Tu dien cau hinh duoc doc tu `cau_hinh.yaml`.
+
+        Ngoai le:
+            NguonLoiError: khi tep cau hinh khong ton tai hoac khong doc duoc.
+            LoiDuAn: khi noi dung cau hinh khong hop le.
+        """
         self.logger.info("Dang tai cau hinh tu: %s", self.duong_dan_cau_hinh)
         self.cau_hinh = doc_cau_hinh_tam(self.duong_dan_cau_hinh)
         return self.cau_hinh
@@ -277,7 +314,15 @@ class DieuPhoi4GiaiDoan:
         return {"url", "Date"}.issubset(cot) or {"duong_dan", "thoi_diem"}.issubset(cot)
 
     def giai_doan_nap(self) -> pd.DataFrame:
-        """Giai doan 1: Nap du lieu don hang va nhat ky truy cap."""
+        """Giai doan 1: Nap du lieu don hang va nhat ky truy cap.
+
+        Tra ve:
+            Bang du lieu don hang tho da nap.
+
+        Ngoai le:
+            NguonLoiError: khi thieu hoac khong doc duoc tep nguon.
+            BangRongError: khi bang don hang tho sau khi nap bi rong.
+        """
         self.cac_tep_nguon = self._lay_danh_sach_nguon()
         self.logger.info("[nap] Bat dau, so nguon=%d", len(self.cac_tep_nguon))
 
@@ -318,7 +363,18 @@ class DieuPhoi4GiaiDoan:
         return BoLamSach.tu_cau_hinh(cau_hinh_obj)
 
     def giai_doan_lam_sach(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Giai doan 2: Lam sach va hop nhat 2 nguon, ghi data/processed/du_lieu_sach.csv."""
+        """Giai doan 2: Lam sach va hop nhat 2 nguon, ghi data/processed/du_lieu_sach.csv.
+
+        Tham so:
+            df: bang du lieu don hang tho.
+
+        Tra ve:
+            Bang du lieu sach (va da hop nhat neu co nhat ky truy cap).
+
+        Ngoai le:
+            BangRongError: khi du lieu dau vao hoac sau lam sach bi rong.
+            LoiDuAn: khi thieu cau hinh hoac bo hop nhat nguon.
+        """
         if df is None or df.empty:
             raise BangRongError("Du lieu dau vao khau lam sach dang rong.")
         self.logger.info("[lam-sach] Bat dau, dong vao=%d", len(df))
@@ -382,7 +438,18 @@ class DieuPhoi4GiaiDoan:
         return self.df_sach
 
     def giai_doan_phan_tich(self, df: pd.DataFrame) -> dict[str, Any]:
-        """Giai doan 3: Tong hop bang, tra loi cau hoi, ghi CSV."""
+        """Giai doan 3: Tong hop bang, tra loi cau hoi, ghi CSV.
+
+        Tham so:
+            df: bang du lieu da lam sach.
+
+        Tra ve:
+            Tu dien cac chi so ket qua phan tich.
+
+        Ngoai le:
+            BangRongError: khi bang du lieu dau vao rong.
+            ThieuCotError: khi thieu cot bat buoc cho phan tich.
+        """
         if df is None or df.empty:
             raise BangRongError("Du lieu dau vao khau phan tich dang rong.")
         self.logger.info("[phan-tich] Bat dau, dong vao=%d", len(df))
@@ -406,7 +473,18 @@ class DieuPhoi4GiaiDoan:
         return self.ket_qua
 
     def giai_doan_bieu_do(self, df: pd.DataFrame) -> list[Path]:
-        """Giai doan 4: Goi ve_bieu_do(df_sach, ket_qua/hinh) dung 2 tham so."""
+        """Giai doan 4: Goi ve_bieu_do(df_sach, ket_qua/hinh) dung 2 tham so.
+
+        Tham so:
+            df: bang du lieu da lam sach.
+
+        Tra ve:
+            Danh sach duong dan cac tep PNG bieu do da xuat.
+
+        Ngoai le:
+            BangRongError: khi bang du lieu dau vao rong.
+            ThieuCotError: khi thieu cot bat buoc de ve bieu do.
+        """
         if df is None or df.empty:
             raise BangRongError("Du lieu dau vao khau bieu do dang rong.")
         self.logger.info("[bieu-do] Bat dau, dong vao=%d", len(df))
@@ -445,13 +523,27 @@ class DieuPhoi4GiaiDoan:
 
     @staticmethod
     def chuoi_can_chay(giai_doan: str) -> tuple[str, ...]:
-        """Xac dinh thu tu cac giai doan can chay trong 4 giai doan."""
+        """Xac dinh thu tu cac giai doan can chay trong 4 giai doan.
+
+        Tham so:
+            giai_doan: ten giai doan ('nap', 'lam-sach', 'phan-tich', 'bieu-do', 'tat-ca').
+
+        Tra ve:
+            Tuple ten cac giai doan can thuc thi theo thu tu.
+        """
         if giai_doan == "tat-ca":
             return BON_GIAI_DOAN
         return BON_GIAI_DOAN[: BON_GIAI_DOAN.index(giai_doan) + 1]
 
     def chay(self, giai_doan: str = "tat-ca") -> int:
-        """Chay 4 giai doan theo lua chon va tra ve ma thoat."""
+        """Chay 4 giai doan theo lua chon va tra ve ma thoat.
+
+        Tham so:
+            giai_doan: ten giai doan can chay, mac dinh 'tat-ca'.
+
+        Tra ve:
+            Ma thoat chuong trinh (0 neu thanh cong, khac 0 neu co loi).
+        """
         bat_dau = time.perf_counter()
         if giai_doan not in LUA_CHON_GIAI_DOAN:
             self.logger.error("Gia tri --giai-doan khong hop le: %r", giai_doan)
@@ -499,7 +591,11 @@ class DieuPhoi4GiaiDoan:
 
 
 def xay_dung_parser() -> argparse.ArgumentParser:
-    """Khoi tao bo phan tich tham so CLI cho chay.py."""
+    """Khoi tao bo phan tich tham so CLI cho chay.py.
+
+    Tra ve:
+        Doi tuong ArgumentParser da cau hinh `--giai-doan` va `--cau-hinh`.
+    """
     parser = argparse.ArgumentParser(
         description="Chay 4 giai doan (nap, lam-sach, phan-tich, bieu-do) cho DataCo."
     )
@@ -520,7 +616,14 @@ def xay_dung_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Ham diem vao chinh cua chuong trinh."""
+    """Ham diem vao chinh cua chuong trinh.
+
+    Tham so:
+        argv: danh sach tham so dong lenh tuy chon (mac dinh lay tu sys.argv).
+
+    Tra ve:
+        Ma thoat chuong trinh (0 neu thanh cong, khac 0 neu co loi).
+    """
     args = xay_dung_parser().parse_args(argv)
     dieu_phoi = DieuPhoi4GiaiDoan(duong_dan_cau_hinh=GOC_KHO / args.cau_hinh)
     return dieu_phoi.chay(giai_doan=args.giai_doan)

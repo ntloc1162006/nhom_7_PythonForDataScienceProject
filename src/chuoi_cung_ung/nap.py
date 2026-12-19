@@ -134,7 +134,11 @@ class NapApiPhanTrang(NguonDuLieu):
 
     @property
     def tep_dem(self) -> Path:
-        """Đường dẫn tệp bộ đệm ứng với url này."""
+        """Đường dẫn tệp bộ đệm ứng với url này.
+
+        Tra ve:
+            Đối tượng Path tới tệp JSON bộ đệm trong `thu_muc_dem`.
+        """
         ma = hashlib.md5(self.url.encode("utf-8")).hexdigest()[:10]
         return self.thu_muc_dem / f"dem_api_{ma}.json"
 
