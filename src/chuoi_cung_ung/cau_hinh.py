@@ -81,12 +81,26 @@ class CauHinh:
 
     @property
     def thu_muc_du_lieu_tho(self) -> Path:
-        """Thư mục chứa dữ liệu thô (khoá thu_muc_du_lieu_tho)."""
+        """Thư mục chứa dữ liệu thô (khoá thu_muc_du_lieu_tho).
+
+        Tra ve:
+            Đối tượng Path trỏ tới thư mục dữ liệu thô.
+
+        Ngoai le:
+            LoiCauHinh: khi thiếu khoá `thu_muc_du_lieu_tho` trong cấu hình.
+        """
         return self._lay_thu_muc("thu_muc_du_lieu_tho")
 
     @property
     def thu_muc_du_lieu_xu_ly(self) -> Path:
-        """Thư mục chứa dữ liệu đã xử lý (khoá thu_muc_du_lieu_xu_ly)."""
+        """Thư mục chứa dữ liệu đã xử lý (khoá thu_muc_du_lieu_xu_ly).
+
+        Tra ve:
+            Đối tượng Path trỏ tới thư mục dữ liệu đã xử lý.
+
+        Ngoai le:
+            LoiCauHinh: khi thiếu khoá `thu_muc_du_lieu_xu_ly` trong cấu hình.
+        """
         return self._lay_thu_muc("thu_muc_du_lieu_xu_ly")
 
     @property
