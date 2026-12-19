@@ -58,7 +58,11 @@ class LoaiBanGhiTrung:
 
     @property
     def so_dong_trung(self) -> int:
-        """Số dòng trùng đã loại ở lần xử lý gần nhất."""
+        """Số dòng trùng đã loại ở lần xử lý gần nhất.
+
+        Tra ve:
+            Số nguyên số dòng trùng lặp đã loại bỏ.
+        """
         return self._so_dong_trung
 
     def xu_ly(self, bang: pd.DataFrame) -> pd.DataFrame:
@@ -120,7 +124,11 @@ class ChuanHoaKieu:
 
     @property
     def so_o_kieu_sai(self) -> int:
-        """Số ô đã chuyển đổi kiểu ở lần xử lý gần nhất."""
+        """Số ô đã chuyển đổi kiểu ở lần xử lý gần nhất.
+
+        Tra ve:
+            Số nguyên số ô đã được ép kiểu dữ liệu.
+        """
         return self._so_o_kieu_sai
 
     def _ep_cot_ngay(self, ket_qua: pd.DataFrame) -> int:
@@ -259,7 +267,11 @@ class ChuanHoaDanhMuc:
 
     @property
     def so_o_chuan_hoa(self) -> int:
-        """Số ô văn bản thay đổi giá trị (không đếm trùng) ở lần xử lý gần nhất."""
+        """Số ô văn bản thay đổi giá trị (không đếm trùng) ở lần xử lý gần nhất.
+
+        Tra ve:
+            Số nguyên số ô danh mục đã chuẩn hóa.
+        """
         return self._so_o_chuan_hoa
 
     @staticmethod
@@ -408,7 +420,11 @@ class XuLyGiaTriThieu:
 
     @property
     def so_o_thieu(self) -> int:
-        """Số ô thiếu đã được xử lý ở lần chạy gần nhất."""
+        """Số ô thiếu đã được xử lý ở lần chạy gần nhất.
+
+        Tra ve:
+            Số nguyên số ô giá trị thiếu đã được xử lý.
+        """
         return self._so_o_thieu
 
     def xu_ly(self, bang: pd.DataFrame) -> pd.DataFrame:
@@ -510,7 +526,11 @@ class HopNhatNguon:
 
     @property
     def thong_ke_hop_nhat(self) -> dict[str, int]:
-        """Bản sao thống kê đối chiếu khớp hai chiều ở lần hợp nhất gần nhất."""
+        """Bản sao thống kê đối chiếu khớp hai chiều ở lần hợp nhất gần nhất.
+
+        Tra ve:
+            Từ điển thống kê số dòng khớp và không khớp khi hợp nhất.
+        """
         return dict(self._thong_ke)
 
     @staticmethod
@@ -790,12 +810,20 @@ class BoLamSach:
 
     @property
     def thong_ke_gan_nhat(self) -> dict[str, int]:
-        """Bản sao thống kê 4 nhóm khuyết tật của lần chạy lam_sach gần nhất."""
+        """Bản sao thống kê 4 nhóm khuyết tật của lần chạy lam_sach gần nhất.
+
+        Tra ve:
+            Từ điển chứa 4 khoá thống kê làm sạch chuẩn.
+        """
         return dict(self._thong_ke_gan_nhat)
 
     @property
     def thong_ke_theo_nguon(self) -> dict[str, dict[str, int]]:
-        """Bản sao thống kê tách riêng từng nguồn ('don_hang', 'nhat_ky')."""
+        """Bản sao thống kê tách riêng từng nguồn ('don_hang', 'nhat_ky').
+
+        Tra ve:
+            Từ điển lồng nhau chứa thống kê làm sạch của từng nguồn.
+        """
         return copy.deepcopy(self._thong_ke_theo_nguon)
 
     def _nhan_dien_nguon(self, bang: pd.DataFrame) -> str:
