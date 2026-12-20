@@ -1,0 +1,234 @@
+# Cau hinh chung cua du an
+nhom: "07"
+thanh_vien: ["24280037", "24280066", "24280017", "24280025"]
+cau_hoi: "Phan tich bien dong doanh thu, hieu qua van hanh chuoi cung ung va hanh vi truy cap web cua DataCo Global"
+seed: 20262
+
+thu_muc_du_lieu_tho: data/raw
+thu_muc_du_lieu_ngoai: data/external
+thu_muc_du_lieu_trung_gian: data/interim
+thu_muc_du_lieu_xu_ly: data/processed
+thu_muc_ket_qua: ket_qua
+
+# Cac cot bat buoc (dien theo bo du lieu DataCo khi nhom chot)
+cot_bat_buoc: []
+
+nguon_du_lieu:
+  - ten: don hang
+    loai: csv
+    duong_dan: data/raw/DataCoSupplyChainDataset.csv
+    dau_phan_cach: ","
+    ma_hoa: utf-8
+  - ten: nhat ky truy cap
+    loai: csv
+    duong_dan: data/raw/tokenized_access_logs.csv
+    dau_phan_cach: ","
+    ma_hoa: utf-8
+  
+# Cau hinh khau lam sach va hop nhat du lieu (Nhiem vu 2)
+lam_sach:
+  don_hang:
+    doi_ten_cot:
+      Order Item Id: ma_dong_don_hang
+      Order Id: ma_don_hang
+      Customer Id: ma_khach_hang
+      order date (DateOrders): ngay_dat_hang
+      shipping date (DateOrders): ngay_giao_hang
+      Customer Segment: phan_khuc_khach_hang
+      Market: thi_truong
+      Order Region: khu_vuc_dat_hang
+      Order Country: quoc_gia_dat_hang
+      Order State: tinh_bang_dat_hang
+      Order City: thanh_pho_dat_hang
+      Customer Country: quoc_gia_khach_hang
+      Customer State: tinh_bang_khach_hang
+      Customer City: thanh_pho_khach_hang
+      Department Id: ma_bo_phan
+      Department Name: ten_bo_phan
+      Category Id: ma_danh_muc
+      Category Name: ten_danh_muc
+      Product Card Id: ma_san_pham
+      Product Name: ten_san_pham
+      Type: phuong_thuc_thanh_toan
+      Product Price: don_gia_san_pham
+      Order Item Quantity: so_luong_dat
+      Sales: doanh_thu_gop
+      Order Item Discount: tien_chiet_khau
+      Order Item Discount Rate: ty_le_chiet_khau
+      Order Item Total: doanh_thu_thuc
+      Order Profit Per Order: loi_nhuan_dong_don
+      Order Item Profit Ratio: ty_suat_loi_nhuan
+      Order Status: trang_thai_don_hang
+      Shipping Mode: hinh_thuc_giao_hang
+      Days for shipping (real): so_ngay_giao_thuc_te
+      Days for shipment (scheduled): so_ngay_giao_du_kien
+      Delivery Status: trang_thai_giao_hang
+      Late_delivery_risk: nguy_co_giao_tre
+    cot_bo:
+      - Customer Fname
+      - Customer Lname
+      - Customer Email
+      - Customer Password
+      - Customer Street
+      - Customer Zipcode
+      - Order Zipcode
+      - Latitude
+      - Longitude
+      - Product Description
+      - Product Status
+      - Product Image
+      - Benefit per order
+      - Sales per customer
+      - Order Customer Id
+      - Order Item Cardprod Id
+      - Product Category Id
+      - Order Item Product Price
+    # null = xet trung toan bo cot (khong khu theo Order Id/Product Card Id)
+    cot_xet_trung: null
+    dinh_dang_ngay: "%m/%d/%Y %H:%M"
+    cot_ngay:
+      - ngay_dat_hang
+      - ngay_giao_hang
+    cot_so_nguyen:
+      - ma_dong_don_hang
+      - ma_don_hang
+      - ma_khach_hang
+      - ma_bo_phan
+      - ma_danh_muc
+      - ma_san_pham
+      - so_luong_dat
+      - so_ngay_giao_thuc_te
+      - so_ngay_giao_du_kien
+      - nguy_co_giao_tre
+    cot_so_thuc:
+      - don_gia_san_pham
+      - doanh_thu_gop
+      - tien_chiet_khau
+      - ty_le_chiet_khau
+      - doanh_thu_thuc
+      - loi_nhuan_dong_don
+      - ty_suat_loi_nhuan
+    anh_xa_gia_tri:
+      quoc_gia_khach_hang:
+        "EE. UU.": "Estados Unidos"
+      tinh_bang_dat_hang:
+        "Th? Dô Hà N?i": "Thủ Đô Hà Nội"
+        "T?nh C?n Th?": "Tỉnh Cần Thơ"
+        "Kahramanmara?": "Kahramanmaraş"
+        "Bra?ov": "Brașov"
+        "Gy?r": "Győr"
+        "Klaip?da": "Klaipėda"
+      thanh_pho_dat_hang:
+        "Kahramanmara?": "Kahramanmaraş"
+        "Bra?ov": "Brașov"
+        "Gy?r": "Győr"
+        "Klaip?da": "Klaipėda"
+        "Aew?l-li": "Aewol-li"
+        "Cox’s B?z?r": "Cox’s Bazar"
+    # Khi tinh_bang la 5 chu so (ma buu chinh) va thanh_pho la 2 chu in hoa (ma bang):
+    # chuyen ma bang tu cot thanh_pho ve cot tinh_bang, gan gia_tri_thanh_pho_thay_the cho thanh_pho
+    sua_truot_cot:
+      cot_bang: tinh_bang_khach_hang
+      cot_thanh_pho: thanh_pho_khach_hang
+      mau_bang_sai: '^\d{5}$'
+      mau_ma_bang: '^[A-Z]{2}$'
+      gia_tri_thanh_pho_thay_the: "Khong xac dinh"
+    # Khi mot ten danh muc ung voi nhieu ma khac nhau (vd Electronics co ma 13 & 37):
+    # gan them hau to "(ten_bo_phan)" de phan tach thanh 2 ten duy nhat
+    tach_ten_trung_ma:
+      cot_ten: ten_danh_muc
+      cot_ma: ma_danh_muc
+      cot_hau_to: ten_bo_phan
+    xu_ly_thieu:
+      loai_dong:
+        - ma_dong_don_hang
+        - ma_don_hang
+        - ma_khach_hang
+        - ma_san_pham
+        - ten_san_pham
+        - ngay_dat_hang
+        - don_gia_san_pham
+        - so_luong_dat
+        - doanh_thu_gop
+        - doanh_thu_thuc
+      dien_mac_dinh:
+        - phan_khuc_khach_hang
+        - thi_truong
+        - khu_vuc_dat_hang
+        - quoc_gia_dat_hang
+        - tinh_bang_dat_hang
+        - thanh_pho_dat_hang
+        - quoc_gia_khach_hang
+        - tinh_bang_khach_hang
+        - thanh_pho_khach_hang
+        - ten_bo_phan
+        - ten_danh_muc
+        - phuong_thuc_thanh_toan
+        - trang_thai_don_hang
+        - hinh_thuc_giao_hang
+        - trang_thai_giao_hang
+      giu_thieu:
+        - ngay_giao_hang
+        - tien_chiet_khau
+        - ty_le_chiet_khau
+        - loi_nhuan_dong_don
+        - ty_suat_loi_nhuan
+        - so_ngay_giao_thuc_te
+        - so_ngay_giao_du_kien
+        - nguy_co_giao_tre
+        - ma_bo_phan
+        - ma_danh_muc
+      gia_tri_dien_chuoi: "Khong xac dinh"
+
+  nhat_ky:
+    doi_ten_cot:
+      Product: ten_san_pham
+      Category: ten_danh_muc
+      Date: thoi_diem_truy_cap
+      Month: thang_truy_cap
+      Hour: gio_truy_cap
+      Department: ten_bo_phan
+      url: duong_dan
+    cot_bo:
+      - ip
+    cot_xet_trung:
+      - Product
+      - Category
+      - Date
+      - Month
+      - Hour
+      - Department
+      - ip
+      - url
+    dinh_dang_ngay: "%m/%d/%Y %H:%M"
+    cot_ngay:
+      - thoi_diem_truy_cap
+    cot_so_nguyen:
+      - gio_truy_cap
+    cot_so_thuc: []
+    anh_xa_gia_tri: {}
+    xu_ly_thieu:
+      loai_dong:
+        - ten_san_pham
+        - thoi_diem_truy_cap
+        - duong_dan
+      dien_mac_dinh:
+        - ten_danh_muc
+        - ten_bo_phan
+        - thang_truy_cap
+      giu_thieu:
+        - gio_truy_cap
+      gia_tri_dien_chuoi: "Khong xac dinh"
+
+  hop_nhat:
+    cot_khoa_don_hang: ten_san_pham
+    cot_khoa_nhat_ky: ten_san_pham
+    cot_ma_san_pham: ma_san_pham
+    cot_duong_dan: duong_dan
+    cot_thoi_diem: thoi_diem_truy_cap
+    doan_trang_san_pham: "/product/"
+    hau_to_them_gio: "/add_to_cart"
+    cot_tong_xem: tong_luot_xem_sp
+    cot_tong_them_gio: tong_luot_them_gio_sp
+    cot_so_ngay_truy_cap: so_ngay_truy_cap_sp
+    cot_co_du_lieu_nhat_ky: co_du_lieu_nhat_ky
