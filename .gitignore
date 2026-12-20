@@ -1,4 +1,5 @@
-data/
+data/interim/
+data/processed/
 .venv/
 __pycache__/
 ket_qua/
